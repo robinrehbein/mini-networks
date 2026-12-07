@@ -2,6 +2,9 @@
 build/
 local.properties
 .idea/
+.claude/
+.kilo/
+.kilocode/
 *.iml
 .DS_Store
 captures/

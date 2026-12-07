@@ -1,14 +1,28 @@
 # Mini Networks
 
-Natives Android-Spiel (Kotlin, ohne Engine) im Stil von Mini Metro / Mini Motorways – nur mit Netzwerken:
-Geräte fordern Dienste an, der Spieler verlegt Kabel von ISDN bis Glasfaser und hält Bandbreite und Ping im Griff.
+**Mini Metro, but you're wiring the internet.**
+
+An isometric network-routing strategy game for Android — wire devices from ISDN to fiber in **Kotlin** and **OpenGL ES**, built from scratch without a game engine.
+
+- **Devices to Servers:** Connect homes, offices, and studios to service-specific servers (mail, telephony, gaming, streaming, video, backup) while keeping bandwidth and ping under control.
+- **Evolving Tech & Incidents:** Upgrade cables from ISDN and DSL to coax and fiber, deploy routers, Wi-Fi access points, and cell towers, and react when excavators cut lines or servers overload.
+- **Five Sceneries (1990s–2030):** Isometric camera with 45° snap rotation, tilt, pinch zoom, flat overview mode, colorblind palette, and automatic save/resume.
+- **No Engine:** Pure Kotlin simulation and custom OpenGL ES renderer in `:core` and `:app`.
+
+🌐 [robinrehbein.de/work/mini-networks](https://robinrehbein.de/work/mini-networks) · ⚖️ Licensed under **MIT**
+
+<p align="center">
+  <img src="docs/store/screenshots/phone/en/01-town.png" alt="Mini Networks isometric town map" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/store/screenshots/phone/en/05-wireless.png" alt="Mini Networks wireless coverage and routing" width="240" />
+</p>
+
+---
+
+> **Note:** Detailed build commands and gameplay controls below are maintained in German.
 
 - **Plan und Spieldesign:** [`docs/PLAN.md`](docs/PLAN.md)
 - **Stilstudie (4 Looks) und Prototyp-Screenshots:** [`docs/style-explorations.html`](docs/style-explorations.html)
-
-![Isometrischer Stil](docs/screenshots/prototype-iso.png)
-
-![Hauptmenü](docs/screenshots/menu-main.png)
 
 ```bash
 echo "sdk.dir=$ANDROID_HOME" > local.properties
