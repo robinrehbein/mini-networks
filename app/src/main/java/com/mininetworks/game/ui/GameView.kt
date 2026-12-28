@@ -2184,7 +2184,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         if (right <= left || bottom <= top) return hudBottomReserve
         val m = HudTop(right - left)
         val bh = buttonHeight
-        val bar = layoutToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
+        val bar = placeToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
         val trayTop = minOf(bar.trayTop, bar.raised?.top ?: Float.MAX_VALUE)
         return maxOf(hudBottomReserve, surfaceHeight - safeInsets.bottom - trayTop + 4 * density)
     }
@@ -2313,7 +2313,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         var banner = if (userPaused && world.rewardOffer == null) placeBanner() else null
 
         val bh = buttonHeight
-        val bar = layoutToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
+        val bar = placeToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
         toolbarTop = bar.trayTop
         toolbarRaised = bar.raised
         chipBadges = bar.chip.price == ChipPrice.BADGE
@@ -2590,13 +2590,12 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
      * The network tiles keep their names in the chips' type if they fit, a step smaller otherwise, and only show icon,
      * dots and stock as a last resort. Every tile and chip is at least [buttonHeight] tall and wide (48 dp).
      */
-    private fun layoutToolbar(left: Float, right: Float, y: Float, tall: Boolean): Toolbar {
+    private fun layoutToolbar(left: Float, right: Float, y: Float, tall: Boolean, withSpeed: Boolean): Toolbar {
         val bh = buttonHeight
         val gap = TOOL_GAP_DP * density
         val menu = RectF(right - bh, y, right, y + bh)
         val pause = RectF(menu.left - gap - bh, y, menu.left - gap, y + bh)
-        // Double speed, not in the tutorial, whose calendar stands still.
-        val speed = if (tutorial == null) RectF(pause.left - gap - bh, y, pause.left - gap, y + bh) else null
+        val speed = if (withSpeed) RectF(pause.left - gap - bh, y, pause.left - gap, y + bh) else null
         val beforeHelp = speed ?: pause
         val help = RectF(beforeHelp.left - gap - bh, y, beforeHelp.left - gap, y + bh)
         val controls = listOfNotNull("menu" to menu, "pause" to pause, speed?.let { "speed" to it }, "help" to help)
@@ -2617,7 +2616,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         /**
          * With the cables on a row of their own above: the network tiles' paint (null: icon, dots and stock only) and
          * the controls. Where the tiles do not fit beside all controls (a narrow portrait phone with radios in
-         * stock), the "?" and the speed button left of it move up to the right end of the cable row if that has room, else onto a row of its own
+         * stock), the "?" moves up to the right end of the cable row if that has room, else onto a row of its own
          * above that end (the tray grows to hold it), so nothing overlaps.
          */
         fun stackedControls(
@@ -2630,13 +2629,12 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             val br = coinR * 0.9f
             val pastRight = if (badge) br * 0.3f + 2 * density else 0f
             val overTop = if (badge) br * 0.65f + 2 * density else 0f
-            val rowFree = (chips.lastOrNull()?.second?.right ?: left) + pastRight + gap <= right - (if (speed != null) 2 * bh + gap else bh)
+            val rowFree = (chips.lastOrNull()?.second?.right ?: left) + pastRight + gap <= right - bh
             val upTop = if (rowFree) cableTop else cableTop - maxOf(gap, overTop + BADGE_CLEAR_DP * density) - bh
             val up = RectF(right - bh, upTop, right, upTop + bh)
-            val twoEdge = pause.left - gap
+            val twoEdge = beforeHelp.left - gap
             val paint = paints.firstOrNull { left + tilesWidth(tools, it) <= twoEdge }
-            val upSpeed = speed?.let { RectF(up.left - gap - bh, upTop, up.left - gap, upTop + bh) }
-            return paint to listOfNotNull("menu" to menu, "pause" to pause, upSpeed?.let { "speed" to it }, "help" to up)
+            return paint to listOfNotNull("menu" to menu, "pause" to pause, speed?.let { "speed" to it }, "help" to up)
         }
         /** The top of the "?" where [stackedControls] lifted it above the cable row, for the tray. */
         fun helpTop(ctrls: List<Pair<String, RectF>>) = ctrls.first { it.first == "help" }.second.top
@@ -2691,6 +2689,22 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         val ctrls = stackedControls(emptyList(), chips, cableTop, last).second
         val captions = listOf(caption("network", R.string.toolbar_network, left + CAPTION_INSET_DP * density, y))
         return Toolbar(chips, last, tilesAt(null, left, y), null, ctrls, captions, null, trayTop(captions, listOf(cableTop, helpTop(ctrls))))
+    }
+
+    /**
+     * The toolbar with the speed button (not in the tutorial, whose calendar stands still). Where one more button would
+     * cost the map room or the labels their size, it takes the place of the "?": the pause menu has the legend too.
+     */
+    private fun placeToolbar(left: Float, right: Float, y: Float, tall: Boolean): Toolbar {
+        val plain = layoutToolbar(left, right, y, tall, withSpeed = false)
+        if (tutorial != null) return plain
+        val full = layoutToolbar(left, right, y, tall, withSpeed = true)
+        val roomy = full.trayTop >= plain.trayTop - 0.5f && (full.raised == null) == (plain.raised == null) &&
+            full.chip.paint === plain.chip.paint && full.chip.price == plain.chip.price && full.tilePaint === plain.tilePaint && full.captions.size == plain.captions.size &&
+            full.controls.none { (_, c) -> full.tiles.any { RectF.intersects(it.second, c) } || full.chips.any { RectF.intersects(it.second, c) } }
+        if (roomy) return full
+        val controls = plain.controls.map { (id, r) -> (if (id == "help") "speed" else id) to r }
+        return Toolbar(plain.chips, plain.chip, plain.tiles, plain.tilePaint, controls, plain.captions, plain.divider, plain.trayTop, plain.raised)
     }
 
     /**

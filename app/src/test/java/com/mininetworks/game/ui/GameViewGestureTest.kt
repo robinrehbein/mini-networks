@@ -192,6 +192,9 @@ class GameViewGestureTest {
         assertEquals(0, world.accessPointsAvailable)
         assertEquals(1, ap.channel)
 
+        // Without a cable a tap offers to put it back into stock; once it is cabled, taps switch the channel.
+        val server = world.addServer(Service.MAIL, ap.cellX + 3, ap.cellY)
+        assertTrue(world.connect(ap, server, CableType.DSL))
         view.injectTouch(MotionEvent.ACTION_DOWN, cell.x, cell.y, time = 1000L)
         view.injectTouch(MotionEvent.ACTION_UP, cell.x, cell.y, time = 1100L)
         assertEquals("a tap switches the channel", 6, ap.channel)
