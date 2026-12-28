@@ -1506,6 +1506,38 @@ class World(
         return Incident(IncidentKind.POWER_OUTAGE, null, node, 0f).also { incidentList += it }
     }
 
+    /** True while [updateAmbient] is stepping decorative traffic; suppresses delivery counters and arrival events. */
+    private var ambient = false
+
+    /**
+     * Advances packet traffic calmly for the background demo town behind the main menu: packets travel along existing
+     * cables and light new requests flow out, with no week progression, growth, incidents, overload, sound cues,
+     * delivery counters, reward offers or game over.
+     */
+    fun updateAmbient(dt: Float) {
+        if (dt <= 0f || gameOver) return
+        ambient = true
+        try {
+            recountLoads()
+            val served = availableServices
+            for (i in nodeList.indices) {
+                val n = nodeList[i]
+                if (n.kind != NodeKind.CLIENT) continue
+                n.overload = 0f
+                n.requestTimer -= dt * AMBIENT_REQUEST_RATE
+                if (n.requestTimer <= 0f) {
+                    request(n, served)
+                    while (n.pending.size > 1) n.pending.removeLast()
+                }
+                n.dispatchCooldown -= dt
+                if (n.pending.isNotEmpty() && n.dispatchCooldown <= 0f) dispatch(n)
+            }
+            movePackets(dt)
+        } finally {
+            ambient = false
+        }
+    }
+
     /** Advances the simulation by [dt] seconds. Does nothing after game over or while a [rewardOffer] is open. */
     fun update(dt: Float) {
         if (gameOver || rewardOffer != null) return
@@ -1719,13 +1751,15 @@ class World(
                 }
                 p.isResponse -> {
                     arrived += p
-                    delivered++
-                    counters.deliveredBy[p.service.ordinal]++
-                    arrivalList += Arrival(p.origin, p.service, isResponse = true, time)
+                    if (!ambient) {
+                        delivered++
+                        counters.deliveredBy[p.service.ordinal]++
+                        arrivalList += Arrival(p.origin, p.service, isResponse = true, time)
+                    }
                 }
                 else -> {
                     p.route.last().tokens -= 1f
-                    arrivalList += Arrival(p.route.last(), p.service, isResponse = false, time)
+                    if (!ambient) arrivalList += Arrival(p.route.last(), p.service, isResponse = false, time)
                     arrived += p
                     val response = Packet(p.service, p.origin, p.route.asReversed(), isResponse = true)
                     responses += response
@@ -1966,6 +2000,8 @@ class World(
         /** Save characters of [Terrain], by ordinal: land, water, mountain, high-rise. */
         private const val TERRAIN_CHARS = ".~^#"
         /** Radio links to a neighbour can be short; packets on them still take a visible moment. */
+        /** Slower request cadence for decorative ambient traffic behind the main menu. */
+        private const val AMBIENT_REQUEST_RATE = 0.55f
         private const val MIN_LINK_LENGTH = 0.5f
         /** Sampling step along a radio's line of sight, in cells. */
         private const val SIGHT_STEP = 0.1f

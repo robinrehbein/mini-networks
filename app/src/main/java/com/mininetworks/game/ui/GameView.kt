@@ -1009,6 +1009,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             }
         } else {
             clock.reset()
+            if (screen in MENU_SCREENS && !gameInProgress) {
+                world.updateAmbient(animStep)
+            }
         }
         checkGameOver()
         failFocusUntil?.let { if (animTime >= it) showGameOverCard() }

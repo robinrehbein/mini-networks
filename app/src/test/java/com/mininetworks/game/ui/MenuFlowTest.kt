@@ -103,9 +103,22 @@ class MenuFlowTest {
         assertEquals(Screen.MAIN_MENU, view.currentScreen)
         assertNotNull(view.menuTarget(MenuAction.PLAY))
         assertNull("nothing to continue yet", view.menuTarget(MenuAction.CONTINUE))
-        val demo = view.currentWorld.snapshot()
+        val before = view.currentWorld
+        val timeBefore = before.time
+        val weekBefore = before.week
+        val deliveredBefore = before.delivered
+        val rewardBefore = before.rewardOffer
+        val progressBefore = before.packets.map { it.progress }
         play(view, 2f)
-        assertEquals("the demo town does not run", demo, view.currentWorld.snapshot())
+        assertTrue("the demo town packets move calmly", view.currentWorld.packets.isNotEmpty() && view.currentWorld.packets.map { it.progress } != progressBefore)
+        assertEquals("the demo town clock stands still", timeBefore, view.currentWorld.time, 0f)
+        assertEquals("the demo town week stands still", weekBefore, view.currentWorld.week)
+        assertEquals("the demo town never changes delivered stats", deliveredBefore, view.currentWorld.delivered)
+        assertFalse("the demo town never ends", view.currentWorld.gameOver)
+        assertEquals("the demo town never opens a reward", rewardBefore, view.currentWorld.rewardOffer)
+        assertTrue("the demo town never overloads", view.currentWorld.nodes.all { it.overload == 0f })
+        assertTrue("the demo town plays no sound", view.playedSounds.isEmpty())
+        assertFalse("the demo town never writes a save", saveExists())
     }
 
     /** The view controls stay hidden at the start of a game until the map is moved or zoomed. */
