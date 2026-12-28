@@ -1,7 +1,10 @@
 package com.mininetworks.game.audio
 
 import com.mininetworks.game.data.GameIo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -200,6 +203,84 @@ class MusicPlayerTest {
         repeat(60) { player.update(dt = 1f / 60f, overload = 0f, quiet = false) }
         assertTrue(calm.playing && tension.playing)
         assertEquals(MusicMix.CALM_VOLUME, calm.lastVolume, 1e-4f)
+        player.close()
+    }
+
+    @Test
+    fun closeRacingWithOpenStartNeverPlaysReleasedTracks() {
+        var playAfterRelease = 0
+        var releaseCount = 0
+        lateinit var player: MusicPlayer
+        val created = mutableListOf<MusicPlayer.LoopTrack>()
+        var closedOnce = false
+        player = MusicPlayer(
+            context = app,
+            isOtherAudioActive = { false },
+            trackFactory = {
+                val track = object : MusicPlayer.LoopTrack {
+                    var released = false
+                    override fun play() {
+                        if (released) playAfterRelease++
+                    }
+                    override fun pause() {}
+                    override fun setVolume(volume: Float) {
+                        // Simulate Activity.onPause() closing the player right after tracks become published.
+                        if (!closedOnce) {
+                            closedOnce = true
+                            player.close()
+                        }
+                    }
+                    override fun release() {
+                        released = true
+                        releaseCount++
+                    }
+                }
+                created += track
+                track
+            },
+        )
+        player.open()
+        GameIo.awaitIdle()
+        assertFalse("closed player must not end up playing", player.isPlaying)
+        assertFalse("closed player must not remain ready", player.ready)
+        assertEquals("released track must never be played", 0, playAfterRelease)
+        // Closing a second time must be a safe no-op and never double-release.
+        val beforeSecondClose = releaseCount
+        player.close()
+        assertEquals("second close does not release again", beforeSecondClose, releaseCount)
+    }
+
+    @Test
+    fun staleOpenFromQuickPauseResumeDoesNotSuppressNextSession() {
+        val firstEntered = CountDownLatch(1)
+        val allowFirstFinish = CountDownLatch(1)
+        val callCount = AtomicInteger(0)
+        val created = mutableListOf<FakeTrack>()
+        val player = MusicPlayer(
+            context = app,
+            isOtherAudioActive = {
+                val n = callCount.incrementAndGet()
+                if (n == 1) {
+                    firstEntered.countDown()
+                    allowFirstFinish.await(5, TimeUnit.SECONDS)
+                    true // Other app was active during session 1.
+                } else {
+                    false // Other app stopped by session 2.
+                }
+            },
+            trackFactory = { FakeTrack().also(created::add) },
+        )
+
+        player.open()
+        assertTrue(firstEntered.await(5, TimeUnit.SECONDS))
+        // Quick pause and resume before session 1's background check completes.
+        player.close()
+        player.open()
+        allowFirstFinish.countDown()
+        GameIo.awaitIdle()
+
+        assertTrue("session 2 must load tracks", player.ready)
+        assertTrue("session 2 must play when other audio stopped", player.isPlaying)
         player.close()
     }
 }

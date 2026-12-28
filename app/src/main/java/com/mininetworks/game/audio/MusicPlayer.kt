@@ -99,6 +99,8 @@ class MusicPlayer internal constructor(
     private val lock = Any()
     /** True between [open] and [close]; tracks that finish loading after [close] are released at once. */
     private var wanted = false // guarded by lock
+    /** Incremented on every [open] and [close] so an older background task never affects a newer session. */
+    private var session = 0 // guarded by lock
     private var receiverRegistered = false // guarded by lock
     @Volatile private var loaded: Loaded? = null
     @Volatile private var suppressed = false
@@ -122,17 +124,20 @@ class MusicPlayer internal constructor(
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-                suppressed = true
-                pauseTracks()
+                synchronized(lock) {
+                    suppressed = true
+                    loaded?.let(::pauseTracks) ?: run { playing = false }
+                }
             }
         }
     }
 
     fun open() {
-        synchronized(lock) {
+        val mySession = synchronized(lock) {
             if (wanted) return
             wanted = true
             suppressed = false
+            ++session
         }
         registerNoisyReceiver()
         GameIo.execute {
@@ -142,38 +147,39 @@ class MusicPlayer internal constructor(
                 false
             }
             if (otherActive) {
-                suppressed = true
+                synchronized(lock) {
+                    if (wanted && session == mySession) suppressed = true
+                }
                 return@execute
             }
+            if (!synchronized(lock) { wanted && session == mySession }) return@execute
             val tracks = loadTracks() ?: return@execute
-            val keep = synchronized(lock) {
-                if (wanted && loaded == null) {
+            val releaseNow = synchronized(lock) {
+                if (wanted && session == mySession && loaded == null) {
                     loaded = tracks
-                    true
-                } else {
+                    val levels = MusicMix.levels(enabled, tension, duck)
+                    applyVolumes(tracks, levels, force = true)
+                    if (wanted && session == mySession && loaded === tracks && enabled && !suppressed) startTracks(tracks)
                     false
+                } else {
+                    true
                 }
             }
-            if (!keep) {
-                releaseQuietly(tracks)
-                return@execute
-            }
-            val levels = MusicMix.levels(enabled, tension, duck)
-            applyVolumes(tracks, levels, force = true)
-            if (enabled && !suppressed) startTracks(tracks)
+            if (releaseNow) releaseQuietly(tracks)
         }
     }
 
     fun close() {
         val old = synchronized(lock) {
             wanted = false
+            session++
             playing = false
+            lastCalmVol = -1f
+            lastTensionVol = -1f
             loaded.also { loaded = null }
         }
         unregisterNoisyReceiver()
         old?.let(::releaseQuietly)
-        lastCalmVol = -1f
-        lastTensionVol = -1f
     }
 
     /**
@@ -189,15 +195,17 @@ class MusicPlayer internal constructor(
         duck = MusicMix.stepFade(duck, targetDuck, dt, MusicMix.DUCK_FADE_SECONDS)
         tension = MusicMix.stepFade(tension, targetTension, dt, MusicMix.TENSION_FADE_SECONDS)
 
-        val tracks = loaded ?: return
-        val levels = MusicMix.levels(enabled, tension, duck)
-        if (!enabled || suppressed) {
-            if (playing) pauseTracks()
-            applyVolumes(tracks, MusicMix.Levels(0f, 0f), force = false)
-            return
+        synchronized(lock) {
+            val tracks = loaded ?: return
+            val levels = MusicMix.levels(enabled, tension, duck)
+            if (!enabled || suppressed) {
+                if (playing) pauseTracks(tracks)
+                applyVolumes(tracks, MusicMix.Levels(0f, 0f), force = false)
+                return
+            }
+            if (!playing) startTracks(tracks)
+            applyVolumes(tracks, levels, force = false)
         }
-        if (!playing) startTracks(tracks)
-        applyVolumes(tracks, levels, force = false)
     }
 
     private fun loadTracks(): Loaded? {
@@ -231,11 +239,7 @@ class MusicPlayer internal constructor(
         }
     }
 
-    private fun pauseTracks() {
-        val tracks = loaded ?: run {
-            playing = false
-            return
-        }
+    private fun pauseTracks(tracks: Loaded) {
         try {
             tracks.calm.pause()
             tracks.tension.pause()
@@ -252,6 +256,7 @@ class MusicPlayer internal constructor(
                 tracks.calm.setVolume(levels.calm)
                 lastCalmVol = levels.calm
             }
+            if (loaded !== tracks) return
             if (force || (levels.tension == 0f && lastTensionVol != 0f) || abs(levels.tension - lastTensionVol) > VOLUME_EPSILON) {
                 tracks.tension.setVolume(levels.tension)
                 lastTensionVol = levels.tension
