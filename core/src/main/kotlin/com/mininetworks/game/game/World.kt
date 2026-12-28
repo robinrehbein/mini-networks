@@ -293,6 +293,20 @@ class World(
     var lastNews: WeekNews? = null; private set
     var lastNewsTime = 0f; private set
 
+    /** Real seconds the player has spent building while the game was paused; only for [effectTime], never saved. */
+    private var pausedSeconds = 0f
+
+    /**
+     * The clock of the building effects ([Cable.builtAt], [Cable.upgradedAt], [Node.upgradedAt]): like [time], but it
+     * also runs while the game is paused, where the player goes on building and has to see it. No rule may read it.
+     */
+    val effectTime get() = time + pausedSeconds
+
+    /** Lets the building effects run on for [dt] seconds of a pause; the game itself stands still. */
+    fun passPause(dt: Float) {
+        if (dt > 0f) pausedSeconds += dt
+    }
+
     /** How far the current week has run, 0 until 1; always 0 in a [guided] world, whose calendar stands still. */
     val weekProgress get() = if (guided) 0f else (time % Tuning.WEEK_SECONDS) / Tuning.WEEK_SECONDS
 
@@ -617,7 +631,7 @@ class World(
         if (gameOver || connectError(a, b, type, bend) != null) return false
         val layout = planLayout(a, b, bend)
         val cost = cableCost(layout, type)
-        val cable = Cable(a, b, type, cost, layout, waterCellsOn(layout)).also { it.builtAt = time }
+        val cable = Cable(a, b, type, cost, layout, waterCellsOn(layout)).also { it.builtAt = effectTime }
         cableList += cable
         pay(cost)
         cable.countedLaid = true
@@ -644,7 +658,7 @@ class World(
         pay(newCost - c.cost)
         c.cost = newCost
         c.type = type
-        c.upgradedAt = time
+        c.upgradedAt = effectTime
         c.countedUpgrades++
         if (counters.upgradeCredit > 0) counters.upgradeCredit-- else counters.cableUpgrades++
         if (type == CableType.FIBER) countFiber(c)
@@ -720,7 +734,7 @@ class World(
         val layout = planLayout(newA, newB, bend)
         val cost = cableCost(layout, c.type)
         val moved = Cable(newA, newB, c.type, cost, layout, waterCellsOn(layout)).also {
-            it.builtAt = time
+            it.builtAt = effectTime
             it.upgradedAt = c.upgradedAt
             it.countedLaid = c.countedLaid
             it.countedFiber = c.countedFiber
@@ -868,7 +882,7 @@ class World(
         if (serverVouchers > 0) serverVouchers-- else pay(Tuning.SERVER_UPGRADE_COST[n.level - 1])
         if (n.level + 1 == Tuning.DATA_CENTER_LEVEL) n.footprint = dataCenterFootprint(n)!!
         n.level++
-        n.upgradedAt = time
+        n.upgradedAt = effectTime
         counters.serverUpgrades++
         if (n.isDataCenter) counters.dataCenters++
         return true
@@ -1052,7 +1066,7 @@ class World(
         pay(Wifi.UPGRADE_5_GHZ_COST)
         ap.fiveGhz = true
         ap.channel = Wifi.CHANNELS_5_GHZ.first()
-        ap.upgradedAt = time
+        ap.upgradedAt = effectTime
         networkChanged()
         return true
     }
@@ -1075,7 +1089,7 @@ class World(
         val next = tower.cellGeneration!!.next!!
         pay(next.upgradeCost)
         tower.cellGeneration = next
-        tower.upgradedAt = time
+        tower.upgradedAt = effectTime
         networkChanged()
         return true
     }

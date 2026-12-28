@@ -1271,14 +1271,14 @@ class IsoRenderer : Renderer {
     }
 
     /** 0..1: how much of [c] is laid, easing out after it was built ([Juice.growth]). */
-    private fun growth(world: World, c: Cable): Float = Juice.growth(world.time, c.builtAt, c.layout.length)
+    private fun growth(world: World, c: Cable): Float = Juice.growth(world.effectTime, c.builtAt, c.layout.length)
 
     /**
      * After a cable has grown, a ring clicks in on the ground at both of its ends; after an upgrade, a glint runs
      * along it in the new technology's colour and a spark rides its front.
      */
     private fun drawCableJuice(canvas: Canvas, world: World, c: Cable) {
-        val land = Juice.landing(world.time, c.builtAt, c.layout.length)
+        val land = Juice.landing(world.effectTime, c.builtAt, c.layout.length)
         if (land in 0f..1f) {
             strokeP.color = CableStyles.of(c.type).color and 0xFFFFFF or (Juice.fade(land) shl 24)
             strokeP.strokeWidth = tw * 0.03f * (1f - 0.5f * land)
@@ -1287,7 +1287,7 @@ class IsoRenderer : Renderer {
                 canvas.drawOval(oval, strokeP)
             }
         }
-        val g = Juice.upgrade(world.time, c.upgradedAt, Juice.CABLE_GLINT_SECONDS)
+        val g = Juice.upgrade(world.effectTime, c.upgradedAt, Juice.CABLE_GLINT_SECONDS)
         if (g in 0f..1f) {
             polyline(cablePath(c))
             strokeP.color = 0xFFFFFF or ((Juice.fade(g) * 0.55f).toInt() shl 24)
@@ -1304,7 +1304,7 @@ class IsoRenderer : Renderer {
 
     /** Rings on the ground and sparkles rising above a server or access point that was just upgraded. */
     private fun drawUpgradeJuice(canvas: Canvas, world: World, n: Node) {
-        val t = Juice.upgrade(world.time, n.upgradedAt)
+        val t = Juice.upgrade(world.effectTime, n.upgradedAt)
         if (t !in 0f..1f) return
         val c = n.footprintCenter
         val base = if (n.isDataCenter) 1.1f else 0.45f

@@ -985,6 +985,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         checkHold()
         checkPendingAd(frameSeconds)
         if (screen == Screen.PLAYING) {
+            if (userPaused) world.passPause(animStep)
             if (userPaused) clock.reset() else clock.advance(frameSeconds) { world.update(it) }
             tutorial?.update()
             if (tutorial == null && gameInProgress) {

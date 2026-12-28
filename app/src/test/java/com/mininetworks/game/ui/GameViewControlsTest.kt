@@ -386,4 +386,28 @@ class GameViewControlsTest {
         t.injectTouch(MotionEvent.ACTION_UP, b.x, b.y)
         assertSame("the next drag lays its cable", tutorial.mailServer, t.currentWorld.cables.single().other(tutorial.pc))
     }
+
+    /** "Paused, keep building": the growing animation must not wait for the game clock, or the new cable stays invisible. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun aCableLaidWhilePausedIsDrawnAtOnce() {
+        for (style in listOf("Iso", "Flat")) {
+            setUp()
+            val a = world.addClient(Device.PC, cell(2, 2).x, cell(2, 2).y)
+            val b = world.addServer(Service.MAIL, cell(8, 2).x, cell(8, 2).y)
+            view.drawSnapshot(Canvas(bmp), world, bmp.width, bmp.height, time = 1f, style = style)
+            tapHud("pause")
+            val gameTime = world.time
+            assertTrue(world.connect(a, b, CableType.ISDN))
+            view.advance(0f)
+            view.drawCurrent(Canvas(bmp))
+            val mid = view.activeRenderer.toScreen(cell(5, 2).center)
+            val bare = bmp.getPixel(mid.x.toInt(), mid.y.toInt())
+            repeat(60) { view.advance(1f / 60f) }
+            view.drawCurrent(Canvas(bmp))
+            assertEquals("the game itself stands still", gameTime, world.time, 0f)
+            val now = view.activeRenderer.toScreen(cell(5, 2).center)
+            assertTrue("$style: the cable laid in the pause is invisible", bmp.getPixel(now.x.toInt(), now.y.toInt()) != bare)
+        }
+    }
 }
