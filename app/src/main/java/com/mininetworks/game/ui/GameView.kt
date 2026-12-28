@@ -1434,6 +1434,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             world = snapshotWorld
             tutorial = null
             gameInProgress = screen == Screen.PLAYING
+            autosavedWeek = world.week
             hintedNews = world.lastNews
             // Another game: an error of the one before neither holds back nor waits for its hints.
             clearHints()
