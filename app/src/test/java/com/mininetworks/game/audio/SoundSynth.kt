@@ -35,29 +35,29 @@ object SoundSynth {
     private data class Chord(val bassHz: Double, val padHz: DoubleArray, val tensionHz: DoubleArray, val pluckHz: DoubleArray)
 
     /**
-     * Eight-bar progression with six distinct chords, voiced to stay consonant under every C major pentatonic delivery
-     * pluck ([ServicePitch]: C, D, E, G, A).
+     * Eight-bar progression with six distinct chords, voiced one octave higher so phone speakers reproduce the pads
+     * cleanly, with sparse bell/pluck notes strictly in C5–C6 consonant under every [ServicePitch] pluck.
      */
     private val chords = listOf(
         // Am7
-        Chord(110.00, doubleArrayOf(220.00, 261.63, 329.63, 392.00), doubleArrayOf(329.63, 392.00, 440.00, 523.25), doubleArrayOf(261.63, 329.63, 392.00, 440.00, 523.25)),
+        Chord(110.00, doubleArrayOf(329.63, 440.00, 523.25, 783.99), doubleArrayOf(440.00, 523.25, 659.25, 783.99), doubleArrayOf(523.25, 659.25, 783.99, 880.00, 1046.50)),
         // Fadd9
-        Chord(87.31, doubleArrayOf(174.61, 196.00, 261.63, 329.63), doubleArrayOf(261.63, 349.23, 392.00, 440.00), doubleArrayOf(261.63, 293.66, 392.00, 440.00, 523.25)),
+        Chord(87.31, doubleArrayOf(349.23, 392.00, 523.25, 659.25), doubleArrayOf(392.00, 523.25, 659.25, 880.00), doubleArrayOf(523.25, 587.33, 783.99, 880.00, 1046.50)),
         // Cadd9
-        Chord(65.41, doubleArrayOf(130.81, 196.00, 293.66, 329.63), doubleArrayOf(261.63, 329.63, 392.00, 587.33), doubleArrayOf(261.63, 293.66, 329.63, 392.00, 523.25)),
+        Chord(65.41, doubleArrayOf(261.63, 392.00, 587.33, 659.25), doubleArrayOf(392.00, 523.25, 659.25, 783.99), doubleArrayOf(523.25, 587.33, 659.25, 783.99, 1046.50)),
         // Gsus2
-        Chord(98.00, doubleArrayOf(146.83, 196.00, 220.00, 293.66), doubleArrayOf(293.66, 392.00, 440.00, 587.33), doubleArrayOf(293.66, 329.63, 392.00, 440.00, 587.33)),
+        Chord(98.00, doubleArrayOf(293.66, 392.00, 440.00, 587.33), doubleArrayOf(440.00, 587.33, 659.25, 783.99), doubleArrayOf(587.33, 659.25, 783.99, 880.00)),
         // Dm9 (pentatonic-friendly voicing without harsh clashes)
-        Chord(73.42, doubleArrayOf(146.83, 220.00, 261.63, 329.63), doubleArrayOf(293.66, 349.23, 440.00, 523.25), doubleArrayOf(261.63, 293.66, 329.63, 440.00, 587.33)),
+        Chord(73.42, doubleArrayOf(293.66, 440.00, 523.25, 659.25), doubleArrayOf(440.00, 523.25, 659.25, 880.00), doubleArrayOf(523.25, 587.33, 659.25, 880.00)),
         // Em7 (pentatonic Em11 voicing)
-        Chord(82.41, doubleArrayOf(164.81, 196.00, 293.66, 329.63), doubleArrayOf(329.63, 392.00, 493.88, 587.33), doubleArrayOf(293.66, 329.63, 392.00, 440.00, 659.25)),
+        Chord(82.41, doubleArrayOf(329.63, 392.00, 587.33, 659.25), doubleArrayOf(493.88, 587.33, 659.25, 783.99), doubleArrayOf(587.33, 659.25, 783.99, 880.00)),
         // Fadd9
-        Chord(87.31, doubleArrayOf(174.61, 261.63, 392.00, 440.00), doubleArrayOf(349.23, 392.00, 440.00, 523.25), doubleArrayOf(261.63, 329.63, 392.00, 440.00, 523.25)),
+        Chord(87.31, doubleArrayOf(349.23, 440.00, 523.25, 659.25), doubleArrayOf(440.00, 523.25, 698.46, 783.99), doubleArrayOf(523.25, 659.25, 783.99, 880.00, 1046.50)),
         // G6sus (resolves gently back to Am7)
-        Chord(98.00, doubleArrayOf(196.00, 220.00, 261.63, 293.66), doubleArrayOf(293.66, 392.00, 440.00, 493.88), doubleArrayOf(261.63, 293.66, 392.00, 440.00, 587.33)),
+        Chord(98.00, doubleArrayOf(392.00, 440.00, 523.25, 587.33), doubleArrayOf(440.00, 493.88, 587.33, 783.99), doubleArrayOf(523.25, 587.33, 783.99, 880.00)),
     )
 
-    /** Calm ambient loop: slow warm pads, soft low bass, sparse felt plucks and a faint breath of warm air. */
+    /** Calm ambient loop: warm phone-audible pads with slow filter movement, sparse C5–C6 bells, subtle headphone bass. */
     fun musicCalm(): FloatArray {
         val n = MUSIC_SAMPLES
         val pad = DoubleArray(n)
@@ -65,94 +65,106 @@ object SoundSynth {
         val plucks = DoubleArray(n)
         val air = DoubleArray(n)
 
-        // 1. Slow warm pads with generous overlap wrapped around the loop.
-        val padSpan = 5.8
+        // 1. Slow warm pads one octave higher with gentle three-voice chorus and periodic filter sweep.
+        val padSpan = 6.0
         val padSamples = (padSpan * RATE).toInt()
         for ((bar, chord) in chords.withIndex()) {
             val start = (bar * MUSIC_BAR_SECONDS * RATE).toInt()
             val barPhase = bar * 0.73
             for (v in chord.padHz.indices) {
                 val hz = chord.padHz[v]
-                val detune = if (v % 2 == 0) 0.9985 else 1.0015
-                val amp = 0.30 / chord.padHz.size
+                val detuneA = if (v % 2 == 0) 0.9978 else 1.0022
+                val detuneB = if (v % 2 == 0) 1.0014 else 0.9986
+                val amp = 0.28 / chord.padHz.size
+                val phaseOff = 0.17 * v
                 for (i in 0 until padSamples) {
                     val t = i.toDouble() / RATE
-                    val env = swellEnvelope(t, padSpan, 1.7, 2.3)
+                    val env = swellEnvelope(t, padSpan, 1.5, 2.5)
                     val swell = 0.88 + 0.12 * StrictMath.sin(2 * Math.PI * (t / padSpan) + barPhase + v * 0.9)
-                    val a = warmTone(hz, t)
-                    val b = warmTone(hz * detune, t + 0.13 * v)
-                    wrapAdd(pad, start + i, (a + b) * 0.5 * amp * env * swell)
+                    val center = warmPadTone(hz, t)
+                    val left = warmPadTone(hz * detuneA, t + phaseOff)
+                    val right = warmPadTone(hz * detuneB, t - phaseOff)
+                    wrapAdd(pad, start + i, (center * 0.44 + left * 0.28 + right * 0.28) * amp * env * swell)
                 }
             }
         }
-        circularLowPass(pad, 920.0, passes = 2)
-        circularLowPass(pad, 1_300.0, passes = 1)
+        slowCircularLowPass(pad, minCutoffHz = 1_200.0, maxCutoffHz = 2_200.0, phaseOffset = -0.65)
+        circularLowPass(pad, 2_350.0, passes = 1)
+        circularHighPass(pad, 280.0, passes = 1)
 
-        // 2. Soft low bass: fundamental + gentle octave/harmonic so small phone speakers still feel the warmth.
-        val bassSpan = 4.8
+        // 2. Subtle low bass as headphone support only.
+        val bassSpan = 4.6
         val bassSamples = (bassSpan * RATE).toInt()
         for ((bar, chord) in chords.withIndex()) {
             val start = (bar * MUSIC_BAR_SECONDS * RATE).toInt()
             val hz = chord.bassHz
             for (i in 0 until bassSamples) {
                 val t = i.toDouble() / RATE
-                val env = swellEnvelope(t, bassSpan, 0.75, 1.75)
-                val tone = StrictMath.sin(2 * Math.PI * hz * t) * 0.65 +
-                    StrictMath.sin(2 * Math.PI * hz * 2.0 * t) * 0.35 +
-                    StrictMath.sin(2 * Math.PI * hz * 3.0 * t) * 0.08
-                wrapAdd(bass, start + i, tone * 0.18 * env)
+                val env = swellEnvelope(t, bassSpan, 0.8, 1.7)
+                val tone = StrictMath.sin(2 * Math.PI * hz * t) * 0.72 +
+                    StrictMath.sin(2 * Math.PI * hz * 2.0 * t) * 0.28
+                wrapAdd(bass, start + i, tone * 0.032 * env)
             }
         }
-        circularLowPass(bass, 310.0, passes = 2)
+        circularLowPass(bass, 260.0, passes = 2)
 
-        // 3. Sparse felt-piano / harp-like plucks at irregular intervals (no catchy repeating melody).
-        val pluckTimes = doubleArrayOf(
-            0.65, 2.45, 4.90, 6.20, 8.15, 10.10, 12.10, 14.80,
-            16.55, 18.70, 20.15, 22.10, 24.15, 26.25,
+        // 3. Sparse bell/pluck notes strictly in C5–C6; each 7 s quarter has its own rhythm and density.
+        val pluckSchedule = arrayOf(
+            // Q1 (0–7 s): gentle opening (3 notes)
+            0.75 to 0, 2.95 to 2, 5.35 to 3,
+            // Q2 (7–14 s): warmer swell (5 notes)
+            7.85 to 1, 9.20 to 3, 10.65 to 4, 12.10 to 2, 13.35 to 0,
+            // Q3 (14–21 s): drifting release (4 notes)
+            14.55 to 2, 16.45 to 0, 18.10 to 3, 20.15 to 1,
+            // Q4 (21–28 s): sparse quiet moment before seamless wrap (2 notes)
+            22.90 to 1, 25.85 to 0,
         )
-        val rng = Random(101)
-        val pluckSpan = 2.6
+        val pluckSpan = 2.5
         val pluckSamples = (pluckSpan * RATE).toInt()
-        for ((idx, startSec) in pluckTimes.withIndex()) {
+        for ((startSec, pick) in pluckSchedule) {
             val bar = ((startSec / MUSIC_BAR_SECONDS).toInt()).coerceIn(0, MUSIC_BARS - 1)
             val pool = chords[bar].pluckHz
-            val hz = pool[(idx * 3 + rng.nextInt(pool.size)) % pool.size]
+            val hz = pool[pick % pool.size]
             val start = (startSec * RATE).toInt()
-            val vel = 0.085 + rng.nextDouble() * 0.045
+            val vel = 0.145 * macroArc(start, n, depth = 0.14, phaseOffset = -0.65)
             for (i in 0 until pluckSamples) {
                 val t = i.toDouble() / RATE
-                val env = attack(t, 0.022) * StrictMath.exp(-t * 1.65)
+                val env = attack(t, 0.016) * StrictMath.exp(-t * 1.45)
                 val tone = StrictMath.sin(2 * Math.PI * hz * t) +
-                    0.30 * StrictMath.sin(2 * Math.PI * hz * 2.0 * t) * StrictMath.exp(-t * 2.2) +
-                    0.10 * StrictMath.sin(2 * Math.PI * hz * 3.0 * t) * StrictMath.exp(-t * 4.5)
+                    0.28 * StrictMath.sin(2 * Math.PI * hz * 2.0 * t) * StrictMath.exp(-t * 2.2) +
+                    0.08 * StrictMath.sin(2 * Math.PI * hz * 3.0 * t) * StrictMath.exp(-t * 4.5)
                 wrapAdd(plucks, start + i, tone * env * vel)
             }
         }
-        circularLowPass(plucks, 1_650.0, passes = 2)
+        circularLowPass(plucks, 2_550.0, passes = 2)
 
-        // 4. Faint warm air bed (low-passed seeded noise modulated slowly over exact loop cycles).
+        // 4. Faint warm breath of air in the midrange (exact loop cycle modulation).
         val airRng = Random(202)
         for (i in 0 until n) {
             val phase = 2 * Math.PI * i / n
-            val mod = 0.55 + 0.45 * StrictMath.sin(phase * 2.0)
-            air[i] = (airRng.nextDouble() * 2.0 - 1.0) * 0.028 * mod
+            val mod = 0.55 + 0.45 * StrictMath.sin(phase - 0.65)
+            air[i] = (airRng.nextDouble() * 2.0 - 1.0) * 0.012 * mod
         }
-        circularLowPass(air, 460.0, passes = 2)
-        circularHighPass(air, 110.0, passes = 2)
+        circularLowPass(air, 1_300.0, passes = 2)
+        circularHighPass(air, 460.0, passes = 2)
 
-        // 5. Lush circular ambient tail so every note wraps without a seam.
-        val mix = DoubleArray(n) { pad[it] + bass[it] + plucks[it] + air[it] }
-        val wet = circularReverb(mix, floatArrayOf(0.137f, 0.233f, 0.379f, 0.563f, 0.829f), decay = 0.42, cutoffHz = 1_200.0)
-        for (i in 0 until n) mix[i] = mix[i] * 0.72 + wet[i] * 0.40
+        // 5. Slow dynamic arc (swell ~9–12 s, real quiet moment ~22–25 s) + circular ambient tail.
+        val mix = DoubleArray(n) { i ->
+            val arc = macroArc(i, n, depth = 0.14, phaseOffset = -0.65)
+            (pad[i] + bass[i] + plucks[i] + air[i]) * arc
+        }
+        val wet = circularReverb(mix, floatArrayOf(0.137f, 0.233f, 0.379f, 0.563f, 0.829f), decay = 0.42, cutoffHz = 2_050.0)
+        for (i in 0 until n) mix[i] = mix[i] * 0.74 + wet[i] * 0.38
+        softLimit(mix, drive = 1.65)
 
-        circularLowPass(mix, 2_200.0, passes = 2)
+        circularLowPass(mix, 2_450.0, passes = 2)
         removeDc(mix)
-        return normalizePeak(mix, 0.38f)
+        return normalizePeak(mix, 0.33f)
     }
 
     /**
-     * Tension overlay loop: same key, tempo and chords as [musicCalm], adding a gentle muted pulse and a slightly
-     * darker textured upper pad layer. Designed to fade in smoothly on top of [musicCalm].
+     * Tension overlay loop: same key, tempo and chords as [musicCalm], adding a phone-audible muted pulse and a
+     * breathing upper pad layer with slow filter movement. Designed to fade in smoothly on top of [musicCalm].
      */
     fun musicTension(): FloatArray {
         val n = MUSIC_SAMPLES
@@ -160,7 +172,7 @@ object SoundSynth {
         val pulse = DoubleArray(n)
         val shaker = DoubleArray(n)
 
-        // 1. Slightly darker upper harmonic pad with slow breathing motion.
+        // 1. Rich upper harmonic pad with slow breathing filter movement.
         val span = 5.4
         val spanSamples = (span * RATE).toInt()
         for ((bar, chord) in chords.withIndex()) {
@@ -169,83 +181,93 @@ object SoundSynth {
                 val hz = chord.tensionHz[v]
                 val detuneA = 0.9968
                 val detuneB = 1.0032
-                val amp = 0.30 / chord.tensionHz.size
+                val amp = 0.34 / chord.tensionHz.size
                 for (i in 0 until spanSamples) {
                     val t = i.toDouble() / RATE
-                    val env = swellEnvelope(t, span, 1.35, 2.0)
-                    val lfo = 0.80 + 0.20 * StrictMath.sin(2 * Math.PI * (t / BEAT_SECONDS) * 0.5 + v * 0.7)
-                    val a = darkerTone(hz * detuneA, t)
-                    val b = darkerTone(hz * detuneB, t + 0.19 * v)
+                    val env = swellEnvelope(t, span, 1.3, 1.9)
+                    val lfo = 0.82 + 0.18 * StrictMath.sin(2 * Math.PI * (t / BEAT_SECONDS) * 0.5 + v * 0.7)
+                    val a = darkerTone(hz * detuneA, t + 0.35)
+                    val b = darkerTone(hz * detuneB, t + 0.35 + 0.19 * v)
                     wrapAdd(upper, start + i, (a + b) * 0.5 * amp * env * lfo)
                 }
             }
         }
-        circularLowPass(upper, 1_320.0, passes = 2)
-        circularHighPass(upper, 190.0, passes = 2)
+        slowCircularLowPass(upper, minCutoffHz = 1_200.0, maxCutoffHz = 2_250.0, phaseOffset = -0.65)
+        circularHighPass(upper, 320.0, passes = 2)
 
-        // 2. Gentle muted rhythmic pulse following each bar's bass root (every beat).
-        val pulseSpan = 0.54
+        // 2. Gentle muted pulse one octave above the bass root so small phone speakers still carry the beat.
+        val pulseSpan = 0.50
         val pulseSamples = (pulseSpan * RATE).toInt()
         val beatsTotal = MUSIC_BARS * 4
         for (beat in 0 until beatsTotal) {
             val bar = beat / 4
             val beatInBar = beat % 4
             val start = (beat * BEAT_SECONDS * RATE).toInt()
-            val baseHz = chords[bar].bassHz * 1.0
+            val baseHz = chords[bar].bassHz * 2.0
             val strength = when (beatInBar) {
-                0 -> 0.23
-                2 -> 0.18
-                else -> 0.13
+                0 -> 0.13
+                2 -> 0.10
+                else -> 0.075
             }
             var phase = 0.0
             for (i in 0 until pulseSamples) {
                 val t = i.toDouble() / RATE
-                val freq = baseHz * (1.0 + 0.16 * StrictMath.exp(-t * 20.0))
+                val freq = baseHz * (1.0 + 0.14 * StrictMath.exp(-t * 22.0))
                 phase += 2 * Math.PI * freq / RATE
-                val env = attack(t, 0.022) * StrictMath.exp(-t * 5.8)
-                val tone = StrictMath.sin(phase) + 0.28 * StrictMath.sin(phase * 2.0)
+                val env = attack(t, 0.020) * StrictMath.exp(-t * 5.6)
+                val tone = 0.52 * StrictMath.sin(phase) + 0.36 * StrictMath.sin(phase * 2.0) + 0.14 * StrictMath.sin(phase * 3.0)
                 wrapAdd(pulse, start + i, tone * env * strength)
             }
         }
-        circularLowPass(pulse, 360.0, passes = 2)
+        circularLowPass(pulse, 950.0, passes = 2)
 
         // 3. Soft brushed filtered-noise tick on off-beats for subtle urgency without harsh highs.
         val shakeRng = Random(303)
-        val shakeSpan = 0.12
+        val shakeSpan = 0.11
         val shakeSamples = (shakeSpan * RATE).toInt()
         for (beat in 0 until beatsTotal) {
             val start = ((beat + 0.5) * BEAT_SECONDS * RATE).toInt()
-            val amp = if (beat % 2 == 0) 0.065 else 0.048
+            val amp = if (beat % 2 == 0) 0.042 else 0.030
             for (i in 0 until shakeSamples) {
                 val t = i.toDouble() / RATE
-                val env = attack(t, 0.014) * StrictMath.exp(-t * 32.0)
+                val env = attack(t, 0.012) * StrictMath.exp(-t * 34.0)
                 wrapAdd(shaker, start + i, (shakeRng.nextDouble() * 2.0 - 1.0) * env * amp)
             }
         }
-        circularLowPass(shaker, 1_900.0, passes = 2)
-        circularHighPass(shaker, 650.0, passes = 2)
+        circularLowPass(shaker, 1_950.0, passes = 2)
+        circularHighPass(shaker, 750.0, passes = 2)
 
-        val mix = DoubleArray(n) { upper[it] + pulse[it] + shaker[it] }
-        val wet = circularReverb(mix, floatArrayOf(0.109f, 0.193f, 0.317f, 0.487f, 0.701f), decay = 0.36, cutoffHz = 1_550.0)
-        for (i in 0 until n) mix[i] = StrictMath.tanh((mix[i] * 0.76 + wet[i] * 0.34) * 1.45)
+        val mix = DoubleArray(n) { i ->
+            val arc = macroArc(i, n, depth = 0.22, phaseOffset = -0.65)
+            (upper[i] + pulse[i] + shaker[i]) * arc
+        }
+        val wet = circularReverb(mix, floatArrayOf(0.109f, 0.193f, 0.317f, 0.487f, 0.701f), decay = 0.36, cutoffHz = 2_050.0)
+        for (i in 0 until n) mix[i] = mix[i] * 0.78 + wet[i] * 0.34
+        softLimit(mix, drive = 1.65)
 
-        circularLowPass(mix, 2_400.0, passes = 2)
+        circularLowPass(mix, 2_500.0, passes = 2)
         removeDc(mix)
-        return normalizePeak(mix, 0.36f)
+        return normalizePeak(mix, 0.38f)
     }
 
-    /** Soft organ/pad harmonic mix (no harsh odd-harmonic buzz). */
-    private fun warmTone(hz: Double, t: Double): Double =
+    /** Warm pad timbre with gentle upper harmonics that survive a small phone speaker's roll-off. */
+    private fun warmPadTone(hz: Double, t: Double): Double =
         StrictMath.sin(2 * Math.PI * hz * t) +
-            0.22 * StrictMath.sin(2 * Math.PI * hz * 2.0 * t) +
-            0.05 * StrictMath.sin(2 * Math.PI * hz * 3.0 * t)
+            0.48 * StrictMath.sin(2 * Math.PI * hz * 2.0 * t) +
+            0.22 * StrictMath.sin(2 * Math.PI * hz * 3.0 * t)
 
     /** Slightly richer dark string/brass-like timbre for the tension upper layer. */
     private fun darkerTone(hz: Double, t: Double): Double =
         StrictMath.sin(2 * Math.PI * hz * t) +
-            0.34 * StrictMath.sin(2 * Math.PI * hz * 2.0 * t) +
-            0.14 * StrictMath.sin(2 * Math.PI * hz * 3.0 * t) +
-            0.05 * StrictMath.sin(2 * Math.PI * hz * 4.0 * t)
+            0.40 * StrictMath.sin(2 * Math.PI * hz * 2.0 * t) +
+            0.18 * StrictMath.sin(2 * Math.PI * hz * 3.0 * t) +
+            0.06 * StrictMath.sin(2 * Math.PI * hz * 4.0 * t)
+
+    /** Smooth periodic amplitude arc over the full loop (peaks early-middle, quiet valley before wrapping). */
+    private fun macroArc(i: Int, n: Int, depth: Double, phaseOffset: Double): Double {
+        val p = 2.0 * Math.PI * i / n + phaseOffset
+        return 1.0 + depth * StrictMath.sin(p)
+    }
 
     /** Smooth raised-cosine fade in and fade out over [duration] seconds. */
     private fun swellEnvelope(t: Double, duration: Double, attackSec: Double, releaseSec: Double): Double = when {
@@ -257,6 +279,24 @@ object SoundSynth {
 
     private fun wrapAdd(buf: DoubleArray, index: Int, value: Double) {
         buf[Math.floorMod(index, buf.size)] += value
+    }
+
+    /** Periodic time-varying one-pole low-pass with tail warm-up so slow filter movement loops without a seam. */
+    private fun slowCircularLowPass(buf: DoubleArray, minCutoffHz: Double, maxCutoffHz: Double, phaseOffset: Double) {
+        val n = buf.size
+        val warm = minOf(n, RATE * 2)
+        val src = buf.copyOf()
+        fun alphaAt(idx: Int): Double {
+            val phase = 2.0 * Math.PI * (idx % n) / n + phaseOffset
+            val cutoff = minCutoffHz + (maxCutoffHz - minCutoffHz) * (0.5 + 0.5 * StrictMath.sin(phase))
+            return (1.0 - StrictMath.exp(-2.0 * Math.PI * cutoff / RATE)).coerceIn(0.0, 1.0)
+        }
+        var y = 0.0
+        for (k in n - warm until n) y += alphaAt(k) * (src[k] - y)
+        for (i in 0 until n) {
+            y += alphaAt(i) * (src[i] - y)
+            buf[i] = y
+        }
     }
 
     /** Runs a one-pole low-pass filter around a circular buffer with tail warm-up so start and end match seamlessly. */
@@ -310,6 +350,17 @@ object SoundSynth {
         for (i in 0 until n) wet[i] += tail[i]
         circularLowPass(wet, cutoffHz * 0.85, passes = 2)
         return wet
+    }
+
+    private fun softLimit(buf: DoubleArray, drive: Double) {
+        var max = 0.0
+        for (v in buf) {
+            val a = kotlin.math.abs(v)
+            if (a > max) max = a
+        }
+        if (max <= 0.0) return
+        val inv = drive / max
+        for (i in buf.indices) buf[i] = StrictMath.tanh(buf[i] * inv)
     }
 
     private fun removeDc(buf: DoubleArray) {
