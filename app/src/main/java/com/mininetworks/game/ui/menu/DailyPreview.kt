@@ -11,6 +11,7 @@ import com.mininetworks.game.game.World
 import com.mininetworks.game.render.Cosmetic
 import com.mininetworks.game.render.IsoRenderer
 import com.mininetworks.game.render.fill
+import com.mininetworks.game.ui.TextCenter
 
 /**
  * The daily challenge's card picture: today's map in colour (the real start map of the day's seed) with a flame badge
@@ -61,7 +62,7 @@ class DailyPreview(private val density: Float) {
         val fy = rect.centerY() + size * 0.1f
         flamePath(fx, fy, size * 0.62f); canvas.drawPath(flame, flameOuter)
         flamePath(fx, fy + size * 0.14f, size * 0.36f); canvas.drawPath(flame, flameInner)
-        canvas.drawText(label, rect.left + size * 1.5f, rect.centerY() + text.textSize * 0.36f, text)
+        canvas.drawText(label, rect.left + size * 1.5f, TextCenter.baseline(rect, text), text)
     }
 
     /** A flame of half-height [s] around ([x], [y]): round at the bottom, pointed at the top. */
