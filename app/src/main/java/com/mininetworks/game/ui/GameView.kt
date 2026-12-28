@@ -566,6 +566,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private val rewardDialog = RewardDialog(context)
     /** The network's growth during the running game, replayed as a time-lapse on the game-over card (B3). */
     private val growth = GrowthRecorder()
+    /** The week the running game was last saved for (or started in), see [tick]. */
+    private var autosavedWeek = 0
     private val recap by lazy { GrowthRecap(density) { f -> context.getString(R.string.hud_date, f.year, f.week) } }
     /** [animTime] when the game-over card appeared; the time-lapse runs from there. */
     private var gameOverAt = 0f
@@ -988,6 +990,11 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             if (tutorial == null && gameInProgress) {
                 growth.sample(world)
                 track()
+                // Once per week, after the reward is picked: a crash or a flat battery never calls onPause.
+                if (world.week != autosavedWeek && world.rewardOffer == null) {
+                    autosavedWeek = world.week
+                    autosave()
+                }
             }
             world.rewardOffer?.let {
                 if (tutorial == null && it.week != celebratedWeek) {
@@ -5167,6 +5174,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         growth.clear()
         celebrateAt = null
         celebratedWeek = w.rewardOffer?.week ?: -1
+        autosavedWeek = w.week
         tutorial = withTutorial
         tutorialGesture = false
         tutorialPressed = null

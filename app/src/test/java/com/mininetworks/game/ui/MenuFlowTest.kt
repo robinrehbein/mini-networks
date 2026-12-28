@@ -138,6 +138,22 @@ class MenuFlowTest {
         assertNotNull("shown once the map is zoomed", view.hudTarget("rotate:right"))
     }
 
+    /** A flat battery or a crash never calls onPause: at most the running week may be lost, not the whole game. */
+    @Test
+    fun everyNewWeekIsSavedWithoutPausing() {
+        val view = newView()
+        pickScenery(view)
+        val world = view.currentWorld
+        play(view, 1f)
+        assertFalse("nothing is written in the first week", saveExists())
+        world.jumpToWeek(2)
+        while (world.rewardOffer == null) play(view, 1f)
+        world.chooseReward(0)
+        play(view, 0.1f)
+        assertTrue(saveExists())
+        assertEquals(world.week, SaveStore(app.filesDir).load()!!.week)
+    }
+
     @Test
     fun playPauseAndResume() {
         val view = newView()
