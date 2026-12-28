@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the default game backdrop (Cosmetic.kt) so the splash screen leads smoothly into the menu. -->
+    <color name="splash_background">#FFEEF3EA</color>
+    <!-- Brand indigo of the launcher icon (Brand.COLOR). -->
+    <color name="brand_indigo">#FF232B63</color>
+</resources>
