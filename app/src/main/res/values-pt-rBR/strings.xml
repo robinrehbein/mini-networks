@@ -149,6 +149,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Conecte sua cidade – do ISDN à fibra</string>
     <string name="menu_play">Jogar</string>
+    <string name="menu_new_game">Novo jogo</string>
     <string name="menu_continue">Continuar</string>
     <string name="menu_settings">Configurações</string>
     <string name="menu_best">Recorde: %1$d</string>
@@ -264,10 +265,11 @@
     <string name="place_error_locked">Este espaço ainda não está liberado</string>
     <string name="place_error_occupied">Este espaço já está ocupado</string>
     <string name="place_error_terrain">Só em terreno livre</string>
-    <string name="hint_router_pick_up">Roteador sem cabos · toque de novo para devolvê-lo ao estoque</string>
+    <string name="hint_node_pick_up">%1$s sem cabos · toque de novo para devolver ao estoque</string>
     <string name="router_error_has_cables">O roteador ainda tem cabos · tire-os antes de devolvê-lo ao estoque</string>
     <string name="router_error_incident">Incidente neste roteador · devolva-o quando acabar</string>
-    <string name="hint_router_picked_up">Roteador de volta ao estoque</string>
+    <string name="hint_node_picked_up">%1$s de volta ao estoque</string>
+    <string name="hint_speed_auto_slow">Aparelho sobrecarregado – voltou para 1×</string>
     <string name="server_tier">nível %1$d</string>
     <string name="server_tier_data_center">data center</string>
     <string name="hint_server_preview">%1$s → %2$s por %3$d · toque de novo</string>
@@ -313,6 +315,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menu</string>
     <string name="a11y_pause">Parar o relógio</string>
+    <string name="a11y_speed">Velocidade dupla</string>
     <string name="a11y_compass">Girar o mapa para o norte</string>
     <string name="a11y_offscreen_overload">%1$s fora da tela %2$s sobrecarregando (%3$d aguardando) – ir até lá</string>
     <string name="a11y_offscreen_warning">%1$s fora da tela %2$s está enchendo (%3$d aguardando) – ir até lá</string>

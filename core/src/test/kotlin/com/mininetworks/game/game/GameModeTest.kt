@@ -241,4 +241,49 @@ class GameModeTest {
         assertTrue("creative: no devices in the news", news.all { it.devices.isEmpty() })
         assertTrue("creative: no radios in the news", news.all { it.radios.isEmpty() })
     }
+
+    @Test
+    fun repeatedFiveGhzUpgradeAndPickUpFarmsNoBudgetCountersOrAchievements() {
+        val w = empty(GameMode.NORMAL)
+        w.jumpToWeek(RadioType.WLAN.unlockWeek)
+        // Sit just below budget_300 so any phantom budget gain would trip the achievement.
+        w.grant(296 - w.budget, extraAccessPoints = 1)
+        val startBudget = w.budget
+        val startStock = w.accessPointsAvailable
+        val tracker = AchievementTracker()
+        tracker.begin(w, fresh = true)
+        tracker.observe(w)
+
+        repeat(50) {
+            val ap = w.placeRadio(RadioType.WLAN, 2, 2)!!
+            tracker.observe(w)
+            assertTrue(w.upgradeTo5Ghz(ap))
+            assertEquals(startBudget - Wifi.UPGRADE_5_GHZ_COST, w.budget)
+            tracker.observe(w)
+            assertTrue(w.pickUp(ap))
+            assertEquals(startBudget, w.budget)
+            assertEquals(startStock, w.accessPointsAvailable)
+            tracker.observe(w)
+        }
+        assertEquals("50 loops count as one access point", 1, w.counters.accessPoints)
+        assertEquals(0, w.counters.cableUpgrades)
+        assertEquals(0, w.counters.serverUpgrades)
+        assertEquals(1, tracker.stats.accessPoints)
+        assertEquals(startBudget, tracker.stats.richest)
+        assertFalse("access_points_3 not farmed", "access_points_3" in tracker.unlocked)
+        assertFalse("budget_300 not farmed", "budget_300" in tracker.unlocked)
+
+        // Creative mode (unlimited): upgrading to 5 GHz costs nothing, so picking up must refund nothing either.
+        val creative = World(Scenarios.RIVER_TOWN, seed = 3L, mode = GameMode.CREATIVE)
+        val creativeBudget = creative.budget
+        val creativeStock = creative.accessPointsAvailable
+        val cell = creative.nearestFree(Cell(creative.unlocked.left + 2, creative.unlocked.top + 2))!!
+        repeat(20) {
+            val ap = creative.placeRadio(RadioType.WLAN, cell.x, cell.y)!!
+            assertTrue(creative.upgradeTo5Ghz(ap))
+            assertTrue(creative.pickUp(ap))
+        }
+        assertEquals("creative pick-up never adds budget", creativeBudget, creative.budget)
+        assertEquals("creative pick-up never adds stock", creativeStock, creative.accessPointsAvailable)
+    }
 }

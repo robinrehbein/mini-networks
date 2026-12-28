@@ -135,6 +135,7 @@
     <!-- Menus -->
     <string name="menu_tagline">町をケーブルでつなごう ― ISDNから光ファイバーまで</string>
     <string name="menu_play">プレイ</string>
+    <string name="menu_new_game">新しいゲーム</string>
     <string name="menu_continue">つづきから</string>
     <string name="menu_settings">設定</string>
     <string name="menu_best">ベスト：%1$d</string>
@@ -244,10 +245,11 @@
     <string name="place_error_locked">このマスはまだ開放されていません</string>
     <string name="place_error_occupied">このマスはすでに使われています</string>
     <string name="place_error_terrain">空いている陸地にのみ置けます</string>
-    <string name="hint_router_pick_up">ケーブルなしのルーター · もう一度タップで在庫に戻す</string>
+    <string name="hint_node_pick_up">ケーブルなしの%1$s · もう一度タップで在庫に戻す</string>
     <string name="router_error_has_cables">ルーターにケーブルが残っています · 先に外すと在庫に戻せます</string>
     <string name="router_error_incident">このルーターで障害発生中 · 終わってから在庫に戻せます</string>
-    <string name="hint_router_picked_up">ルーターを在庫に戻しました</string>
+    <string name="hint_node_picked_up">%1$sを在庫に戻しました</string>
+    <string name="hint_speed_auto_slow">端末が過負荷のため1倍速に戻しました</string>
     <string name="server_tier">レベル%1$d</string>
     <string name="server_tier_data_center">データセンター</string>
     <string name="hint_server_preview">%1$s → %2$s（%3$d）· もう一度タップ</string>
@@ -293,6 +295,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">メニュー</string>
     <string name="a11y_pause">時間を止める</string>
+    <string name="a11y_speed">倍速</string>
     <string name="a11y_compass">地図を北向きに戻す</string>
     <string name="a11y_offscreen_overload">画面外%2$sの%1$sが過負荷（待ち%3$d件） – そこへ移動</string>
     <string name="a11y_offscreen_warning">画面外%2$sの%1$sが混雑中（待ち%3$d件） – そこへ移動</string>

@@ -124,6 +124,9 @@ class MenuPanel(context: Context) {
     /** The enabled item under ([x], [y]), or null. */
     fun hit(x: Float, y: Float): MenuAction? = targets.firstOrNull { it.first.contains(x, y) }?.second
 
+    /** The full label of the entry for [action] in the last drawn frame, or null, for tests. */
+    internal fun labelOf(action: MenuAction): String? = drawnNodes.firstOrNull { it.key == "menu:${action.name}" }?.text
+
     /** Where the enabled entry for [action] was drawn, or null. */
     fun targetOf(action: MenuAction): RectF? = targets.firstOrNull { it.second == action }?.first
 
@@ -185,8 +188,8 @@ class MenuPanel(context: Context) {
          * primary entry of a split card's text pane (game over: "again" above "share" and "main menu").
          */
         val spanFirst = (page.hero || split) && cols > 1 && (grid.firstOrNull() as? MenuItem.Button)?.primary == true
-        /** A compact main menu shares Play's row with "continue" (Play keeps the larger part). */
-        val pairFirst = compact && spanFirst && grid.getOrNull(1)?.action == MenuAction.CONTINUE
+        /** A compact main menu shares the row of "continue" with "new game" ("continue" keeps the larger part). */
+        val pairFirst = compact && spanFirst && grid.firstOrNull()?.action == MenuAction.CONTINUE && grid.getOrNull(1)?.action == MenuAction.PLAY
         val colW = (inner - (cols - 1) * gap) / cols
         /**
          * Row and column of each grid entry, and whether it spans the row. In a split pane an entry whose label would
@@ -668,7 +671,7 @@ class MenuPanel(context: Context) {
         }
         // Play, the daily challenge, the achievements and settings carry a small icon before the label; it gives way
         // only if the label would have to be cut or shrink below its readable minimum next to it.
-        val glyph = b.action in ICON_ACTIONS && b.enabled
+        val glyph = b.action in ICON_ACTIONS && (b.primary || b.action != MenuAction.PLAY) && b.enabled
         var iconSize = if (glyph) size * 0.85f else 0f
         var iconPad = 16f * u
         var iconGap = iconSize * 0.38f
@@ -919,7 +922,7 @@ class MenuPanel(context: Context) {
         /** The main menu card leaves the rest of the screen to the demo town. */
         const val HERO_MAX_WIDTH = 0.56f
         /** Entries with an icon before their label. */
-        val ICON_ACTIONS = setOf(MenuAction.PLAY, MenuAction.DAILY, MenuAction.ACHIEVEMENTS, MenuAction.SETTINGS)
+        val ICON_ACTIONS = setOf(MenuAction.PLAY, MenuAction.CONTINUE, MenuAction.DAILY, MenuAction.ACHIEVEMENTS, MenuAction.SETTINGS)
         const val ELLIPSIS = "…"
         /** Smallest text scale of a split card's text pane before the picture has given all the room it can. */
         const val SPLIT_MIN_SCALE = 0.86f

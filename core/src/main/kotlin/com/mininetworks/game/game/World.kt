@@ -972,22 +972,41 @@ class World(
         return addRouter(cx, cy).also { it.countedPlacement = true }
     }
 
-    /** Null when [n] can go back into stock ([pickUp]), otherwise the reason. */
+    /**
+     * Null when [n] can go back into stock ([pickUp]), otherwise the reason. Cell towers stay where they are: a new one
+     * sends with the newest generation, so picking up an old one would upgrade it for free.
+     */
     fun pickUpError(n: Node): PickUpError? = when {
-        n.kind != NodeKind.ROUTER || n !in nodeList -> PickUpError.NOT_A_ROUTER
+        (n.kind != NodeKind.ROUTER && n.kind != NodeKind.ACCESS_POINT) || n !in nodeList -> PickUpError.NOT_A_ROUTER
         ports(n) > 0 -> PickUpError.HAS_CABLES
         incidentList.any { it.node === n } -> PickUpError.INCIDENT
         else -> null
     }
 
-    /** Takes a router without cables off the map and back into stock, so a misplaced one costs nothing. */
+    /**
+     * Takes a router or access point without cables off the map and back into stock, so a misplaced one costs nothing;
+     * the 5 GHz upgrade of an access point is paid back.
+     */
     fun pickUp(n: Node): Boolean {
         if (gameOver || pickUpError(n) != null) return false
         nodeList.remove(n)
         for (i in nodeList.indices) nodeList[i].index = i
-        if (!unlimited) routersAvailable++
+        val accessPoint = n.kind == NodeKind.ACCESS_POINT
+        if (!unlimited) {
+            if (accessPoint) accessPointsAvailable++ else routersAvailable++
+            if (n.fiveGhz) budget += Wifi.UPGRADE_5_GHZ_COST
+        }
         // Back in stock for free: placing it again counts nothing new (see [GameCounters]).
-        if (n.countedPlacement) counters.routerCredit++
+        if (n.countedPlacement) {
+            if (accessPoint) counters.accessPointCredit++ else counters.routerCredit++
+        }
+        // A packet whose route still names the node (its past or a later hop) goes back to its sender: a save with such a
+        // route does not load.
+        val lost = packets.filter { n in it.route }
+        if (lost.isNotEmpty()) {
+            lost.forEach { it.origin.pending.addFirst(it.service) }
+            packets.removeAll(lost.toSet())
+        }
         networkChanged()
         return true
     }
@@ -1004,14 +1023,14 @@ class World(
         when (type) {
             RadioType.WLAN -> {
                 if (!unlimited) accessPointsAvailable--
-                counters.accessPoints++
+                if (counters.accessPointCredit > 0) counters.accessPointCredit-- else counters.accessPoints++
             }
             RadioType.CELL -> {
                 if (!unlimited) cellTowersAvailable--
                 counters.cellTowers++
             }
         }
-        return addRadio(type, cx, cy)
+        return addRadio(type, cx, cy).also { it.countedPlacement = true }
     }
 
     // ---------------------------------------------------------------- wireless

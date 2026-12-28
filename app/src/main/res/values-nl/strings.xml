@@ -142,6 +142,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Verbind je stad – van ISDN tot glasvezel</string>
     <string name="menu_play">Spelen</string>
+    <string name="menu_new_game">Nieuw spel</string>
     <string name="menu_continue">Verder</string>
     <string name="menu_settings">Instellingen</string>
     <string name="menu_best">Record: %1$d</string>
@@ -254,10 +255,11 @@
     <string name="place_error_locked">Dit vak is nog niet vrijgegeven</string>
     <string name="place_error_occupied">Dit vak is al bezet</string>
     <string name="place_error_terrain">Alleen op vrij land</string>
-    <string name="hint_router_pick_up">Router zonder kabels · tik nog eens om hem terug op voorraad te leggen</string>
+    <string name="hint_node_pick_up">%1$s zonder kabels · tik nog eens om terug op voorraad te leggen</string>
     <string name="router_error_has_cables">Router heeft nog kabels · haal ze eerst weg om hem terug in voorraad te leggen</string>
     <string name="router_error_incident">Storing bij deze router · leg hem terug als die voorbij is</string>
-    <string name="hint_router_picked_up">Router terug op voorraad</string>
+    <string name="hint_node_picked_up">%1$s terug op voorraad</string>
+    <string name="hint_speed_auto_slow">Apparaat overbelast – terug naar 1× snelheid</string>
     <string name="server_tier">niveau %1$d</string>
     <string name="server_tier_data_center">datacenter</string>
     <string name="hint_server_preview">%1$s → %2$s voor %3$d · tik nog eens</string>
@@ -303,6 +305,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menu</string>
     <string name="a11y_pause">Klok stilzetten</string>
+    <string name="a11y_speed">Dubbele snelheid</string>
     <string name="a11y_compass">Kaart terugdraaien naar het noorden</string>
     <string name="a11y_offscreen_overload">%1$s buiten beeld %2$s raakt overbelast (%3$d wachtend) – ga erheen</string>
     <string name="a11y_offscreen_warning">%1$s buiten beeld %2$s loopt vol (%3$d wachtend) – ga erheen</string>

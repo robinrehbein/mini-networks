@@ -149,6 +149,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Cabla la tua città – dall’ISDN alla fibra</string>
     <string name="menu_play">Gioca</string>
+    <string name="menu_new_game">Nuova partita</string>
     <string name="menu_continue">Continua</string>
     <string name="menu_settings">Impostazioni</string>
     <string name="menu_best">Record: %1$d</string>
@@ -264,10 +265,11 @@
     <string name="place_error_locked">Questa casella non è ancora disponibile</string>
     <string name="place_error_occupied">Questa casella è già occupata</string>
     <string name="place_error_terrain">Solo su terreno libero</string>
-    <string name="hint_router_pick_up">Router senza cavi · tocca di nuovo per rimetterlo in magazzino</string>
+    <string name="hint_node_pick_up">%1$s senza cavi · tocca di nuovo per rimettere in magazzino</string>
     <string name="router_error_has_cables">Il router ha ancora cavi · toglili prima di rimetterlo in magazzino</string>
     <string name="router_error_incident">Incidente su questo router · rimettilo in magazzino quando finisce</string>
-    <string name="hint_router_picked_up">Router di nuovo in magazzino</string>
+    <string name="hint_node_picked_up">%1$s di nuovo in magazzino</string>
+    <string name="hint_speed_auto_slow">Dispositivo sovraccarico – velocità tornata a 1×</string>
     <string name="server_tier">livello %1$d</string>
     <string name="server_tier_data_center">data center</string>
     <string name="hint_server_preview">%1$s → %2$s per %3$d · tocca di nuovo</string>
@@ -313,6 +315,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menu</string>
     <string name="a11y_pause">Ferma l’orologio</string>
+    <string name="a11y_speed">Doppia velocità</string>
     <string name="a11y_compass">Riporta la mappa a nord</string>
     <string name="a11y_offscreen_overload">%1$s fuori vista %2$s in sovraccarico (%3$d in attesa) – vai lì</string>
     <string name="a11y_offscreen_warning">%1$s fuori vista %2$s si sta riempiendo (%3$d in attesa) – vai lì</string>

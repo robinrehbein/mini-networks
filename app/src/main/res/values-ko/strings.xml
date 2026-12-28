@@ -135,6 +135,7 @@
     <!-- Menus -->
     <string name="menu_tagline">도시를 케이블로 연결하세요 – ISDN부터 광섬유까지</string>
     <string name="menu_play">플레이</string>
+    <string name="menu_new_game">새 게임</string>
     <string name="menu_continue">이어하기</string>
     <string name="menu_settings">설정</string>
     <string name="menu_best">최고 기록: %1$d</string>
@@ -244,10 +245,11 @@
     <string name="place_error_locked">아직 열리지 않은 칸입니다</string>
     <string name="place_error_occupied">이미 사용 중인 칸입니다</string>
     <string name="place_error_terrain">빈 땅에만 놓을 수 있습니다</string>
-    <string name="hint_router_pick_up">케이블 없는 라우터 · 한 번 더 탭하면 재고로 회수</string>
+    <string name="hint_node_pick_up">케이블 없는 %1$s · 한 번 더 탭하면 재고로 회수</string>
     <string name="router_error_has_cables">라우터에 케이블이 남아 있어요 · 먼저 케이블을 빼야 재고로 돌릴 수 있어요</string>
     <string name="router_error_incident">이 라우터에 장애 발생 중 · 끝난 뒤에 재고로 돌릴 수 있어요</string>
-    <string name="hint_router_picked_up">라우터를 재고로 회수했습니다</string>
+    <string name="hint_node_picked_up">%1$s 재고로 회수됨</string>
+    <string name="hint_speed_auto_slow">기기 과부하 – 속도를 1배속으로 되돌렸습니다</string>
     <string name="server_tier">%1$d단계</string>
     <string name="server_tier_data_center">데이터 센터</string>
     <string name="hint_server_preview">%1$s → %2$s, 비용 %3$d · 한 번 더 탭</string>
@@ -293,6 +295,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">메뉴</string>
     <string name="a11y_pause">시계 멈추기</string>
+    <string name="a11y_speed">2배속</string>
     <string name="a11y_compass">지도를 북쪽으로 되돌리기</string>
     <string name="a11y_offscreen_overload">화면 밖 %2$s %1$s 과부하 (대기 %3$d) – 이동</string>
     <string name="a11y_offscreen_warning">화면 밖 %2$s %1$s 대기 증가 (대기 %3$d) – 이동</string>

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
 import android.view.MotionEvent
+import com.mininetworks.game.R
 import com.mininetworks.game.data.SettingsStore
 import com.mininetworks.game.game.CableType
 import com.mininetworks.game.game.CellGeneration
@@ -409,5 +410,74 @@ class GameViewControlsTest {
             val now = view.activeRenderer.toScreen(cell(5, 2).center)
             assertTrue("$style: the cable laid in the pause is invisible", bmp.getPixel(now.x.toInt(), now.y.toInt()) != bare)
         }
+    }
+
+    @Test
+    fun speedButtonTogglesDoubleSpeedAtThirtyFpsWithToggleA11yNode() {
+        view.accessibilityLayer.forceActive = true
+        draw()
+        assertFalse("new game starts at 1x", view.doubleSpeed)
+        val r = view.hudTarget("speed")
+        assertNotNull("speed button visible outside tutorial", r)
+        val minPx = 48f * app.resources.displayMetrics.density - 0.5f
+        assertTrue(r!!.width() >= minPx && r.height() >= minPx)
+        val infoBefore = view.accessibilityLayer.createAccessibilityNodeInfo(view.accessibilityLayer.idOf("hud:speed"))!!
+        assertTrue(infoBefore.isCheckable)
+        @Suppress("DEPRECATION")
+        assertFalse(infoBefore.isChecked)
+        assertEquals(app.getString(R.string.a11y_speed), infoBefore.text.toString())
+
+        val startTime = world.time
+        repeat(30) { view.advance(1f / 30f) }
+        assertEquals("1x advances 1s in 30 frames at 30fps", startTime + 1f, world.time, 1e-4f)
+
+        tapHud("speed")
+        draw()
+        assertTrue(view.doubleSpeed)
+        val infoAfter = view.accessibilityLayer.createAccessibilityNodeInfo(view.accessibilityLayer.idOf("hud:speed"))!!
+        @Suppress("DEPRECATION")
+        assertTrue(infoAfter.isChecked)
+
+        val fastStart = world.time
+        repeat(30) { view.advance(1f / 30f) }
+        assertEquals("2x advances 2s in 30 frames at 30fps", fastStart + 2f, world.time, 1e-4f)
+    }
+
+    @Test
+    fun speedButtonIsHiddenInTutorial() {
+        SettingsStore(app).tutorialSeen = false
+        val t = GameView(app)
+        val tb = Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888)
+        t.drawSnapshot(Canvas(tb), t.currentWorld, tb.width, tb.height, time = 0f, screen = null)
+        assertNull("speed button hidden in tutorial", t.hudTarget("speed"))
+    }
+
+    @Test
+    fun doubleSpeedFallsBackToNormalOnOverloadAndHintsOncePerGame() {
+        val phone = world.addClient(Device.PHONE, cell(3, 3).x, cell(3, 3).y)
+        world.addServer(Service.CALL, cell(9, 3).x, cell(9, 3).y)
+        draw()
+        // Let soundCues adopt the healthy world before overloading it (just like frame 1 of a real game).
+        view.advance(1f / 60f)
+        tapHud("speed")
+        assertTrue(view.doubleSpeed)
+        repeat(World.Tuning.MAX_PENDING) { phone.pending.addLast(Service.CALL) }
+        view.advance(1f / 60f)
+        assertFalse("falls back to 1x when overload warning starts", view.doubleSpeed)
+        assertEquals(app.getString(R.string.hint_speed_auto_slow), view.shownHint)
+
+        // Let the first hint expire, clear overload, re-enable 2x, overload again: silent fallback the second time.
+        repeat(60 * 5) {
+            phone.pending.clear()
+            phone.overload = 0f
+            view.advance(1f / 60f)
+        }
+        assertNull(view.shownHint)
+        tapHud("speed")
+        assertTrue(view.doubleSpeed)
+        repeat(World.Tuning.MAX_PENDING) { phone.pending.addLast(Service.CALL) }
+        view.advance(1f / 60f)
+        assertFalse("still falls back to 1x on later overloads", view.doubleSpeed)
+        assertNull("hint only shown once per game", view.shownHint)
     }
 }

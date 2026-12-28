@@ -149,6 +149,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Câble ta ville – du RNIS à la fibre</string>
     <string name="menu_play">Jouer</string>
+    <string name="menu_new_game">Nouvelle partie</string>
     <string name="menu_continue">Continuer</string>
     <string name="menu_settings">Paramètres</string>
     <string name="menu_best">Record : %1$d</string>
@@ -264,10 +265,11 @@
     <string name="place_error_locked">Cette case n’est pas encore ouverte</string>
     <string name="place_error_occupied">Cette case est déjà occupée</string>
     <string name="place_error_terrain">Seulement sur terrain libre</string>
-    <string name="hint_router_pick_up">Routeur sans câble · touche encore pour le remettre en stock</string>
+    <string name="hint_node_pick_up">%1$s sans câble · touche encore pour remettre en stock</string>
     <string name="router_error_has_cables">Le routeur a encore des câbles · retire-les avant de le remettre en stock</string>
     <string name="router_error_incident">Incident sur ce routeur · remets-le en stock une fois fini</string>
-    <string name="hint_router_picked_up">Routeur remis en stock</string>
+    <string name="hint_node_picked_up">%1$s de retour en stock</string>
+    <string name="hint_speed_auto_slow">Appareil saturé – retour à la vitesse 1×</string>
     <string name="server_tier">niveau %1$d</string>
     <string name="server_tier_data_center">data center</string>
     <string name="hint_server_preview">%1$s → %2$s pour %3$d · touche encore</string>
@@ -313,6 +315,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menu</string>
     <string name="a11y_pause">Arrêter l’horloge</string>
+    <string name="a11y_speed">Vitesse double</string>
     <string name="a11y_compass">Remettre la carte au nord</string>
     <string name="a11y_offscreen_overload">%1$s hors écran %2$s en surcharge (%3$d en attente) – y aller</string>
     <string name="a11y_offscreen_warning">%1$s hors écran %2$s se remplit (%3$d en attente) – y aller</string>

@@ -671,4 +671,22 @@ class MenuFlowTest {
         /** Long enough for an overload ring to close, even in the slower first weeks ([World.Tuning.EARLY_WEEKS]). */
         const val LOSE_SECONDS = World.Tuning.OVERLOAD_SECONDS * World.Tuning.EARLY_OVERLOAD_SLOWDOWN + 3f
     }
+
+    /** Whoever comes back wants the running game: it is the big first button, and the other one says it starts anew. */
+    @Test
+    fun aSavedGameIsTheFirstButtonOfTheMainMenu() {
+        val view = newView()
+        draw(view)
+        assertEquals(app.getString(R.string.menu_play), view.menuLabel(MenuAction.PLAY))
+        pickScenery(view)
+        play(view, 5f)
+        view.pause()
+        val restarted = newView()
+        draw(restarted)
+        val go = restarted.menuTarget(MenuAction.CONTINUE)!!
+        val new = restarted.menuTarget(MenuAction.PLAY)!!
+        assertTrue("continue above new game", go.bottom <= new.top)
+        assertTrue("continue is never the smaller one", go.width() >= new.width())
+        assertEquals(app.getString(R.string.menu_new_game), restarted.menuLabel(MenuAction.PLAY))
+    }
 }
