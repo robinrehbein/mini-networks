@@ -11,11 +11,17 @@ class FixedStep(val step: Float = FIXED_DT, val maxSteps: Int = MAX_STEPS_PER_FR
     var accumulator = 0f
         private set
 
-    /** Adds [frameSeconds] of real time and calls [tick] once per whole step. Returns the number of ticks run. */
-    inline fun advance(frameSeconds: Float, tick: (Float) -> Unit): Int {
-        var acc = accumulator + frameSeconds.coerceAtLeast(0f)
+    /**
+     * Adds [frameSeconds] of real time scaled by [speed] and calls [tick] once per whole step.
+     * The per-frame cap scales with [speed] so fast-forward stays true at lower frame rates while still dropping
+     * excess backlog after a hitch. Returns the number of ticks run.
+     */
+    inline fun advance(frameSeconds: Float, speed: Int = 1, tick: (Float) -> Unit): Int {
+        val factor = speed.coerceAtLeast(1)
+        val cap = maxSteps * factor
+        var acc = accumulator + frameSeconds.coerceAtLeast(0f) * factor
         var steps = 0
-        while (acc >= step && steps < maxSteps) {
+        while (acc >= step && steps < cap) {
             tick(step)
             acc -= step
             steps++
