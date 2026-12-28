@@ -19,11 +19,11 @@ import kotlin.math.abs
  * directly. Effective playback volumes stay well below the sound effects in [Sound] (0.45..0.80).
  */
 object MusicMix {
-    /** Gain for the calm bed during normal play (well below [Sound.PLUCK] at 0.45f). */
-    const val CALM_VOLUME = 0.22f
+    /** Gain for the calm bed during normal play (~8–12 dB below [Sound.PLUCK] at 0.45f above 500 Hz). */
+    const val CALM_VOLUME = 0.23f
 
     /** Maximum gain for the tension layer at full device overload. */
-    const val TENSION_VOLUME = 0.20f
+    const val TENSION_VOLUME = 0.22f
 
     /** Multiplier applied to the calm bed during pause menu, game over and main menu. */
     const val QUIET_FACTOR = 0.45f
