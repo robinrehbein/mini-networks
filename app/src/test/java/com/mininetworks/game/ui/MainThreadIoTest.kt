@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.os.Bundle
 import android.os.StrictMode
 import com.mininetworks.game.DebugChecks
+import com.mininetworks.game.audio.MusicPlayer
 import com.mininetworks.game.audio.SoundPlayer
 import com.mininetworks.game.data.GameIo
 import com.mininetworks.game.data.SaveStore
@@ -125,6 +126,48 @@ class MainThreadIoTest {
         GameIo.awaitIdle()
         assertTrue(sounds.ready)
         sounds.close()
+    }
+
+    @Test
+    fun musicLoadsOnTheIoThreadAndClosesCleanly() {
+        val created = java.util.concurrent.atomic.AtomicInteger(0)
+        val released = java.util.concurrent.atomic.AtomicInteger(0)
+        val music = MusicPlayer(
+            context = app,
+            isOtherAudioActive = { false },
+            trackFactory = {
+                created.incrementAndGet()
+                object : MusicPlayer.LoopTrack {
+                    override fun play() = Unit
+                    override fun pause() = Unit
+                    override fun setVolume(volume: Float) = Unit
+                    override fun release() {
+                        released.incrementAndGet()
+                    }
+                }
+            },
+        )
+        closeGate()
+        val took = millis { music.open() }
+        assertTrue("open() waited $took ms", took < QUICK_MS)
+        assertFalse(music.ready)
+        assertEquals(0, created.get())
+        openGate()
+        assertTrue("loaded once the I/O thread ran", music.ready)
+        assertEquals(2, created.get())
+        music.close()
+        assertFalse(music.ready)
+        assertEquals(2, released.get())
+
+        // Closed before loading finishes: tracks are released right away.
+        created.set(0)
+        released.set(0)
+        closeGate()
+        music.open()
+        music.close()
+        openGate()
+        assertFalse("music that finished after close() is released", music.ready)
+        assertEquals(released.get(), created.get())
     }
 
     @Test
