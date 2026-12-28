@@ -47,6 +47,16 @@ class MusicPlayerTest {
 
     private val app get() = RuntimeEnvironment.getApplication()
 
+    /** A static AudioTrack reports STATE_NO_STATIC_DATA until its data is written; that is no reason to drop it. */
+    @Test
+    fun theRealStaticTrackIsCreatedAndPlays() {
+        val track = MusicPlayer.createStaticTrack(ByteArray(4_410))
+        assertTrue("the static track was thrown away", track != null)
+        track!!.play()
+        track.setVolume(0.2f)
+        track.release()
+    }
+
     @Test
     fun pureVolumeLogicStartsQuietAndFadesTensionWithOverload() {
         // Music stays well below the sound effects (PLUCK is 0.45f, CABLE 0.7f, WARNING 0.8f, CHIME 0.6f).

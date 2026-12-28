@@ -295,12 +295,12 @@ class MusicPlayer internal constructor(
         }
     }
 
-    private companion object {
-        const val TAG = "MusicPlayer"
-        const val SAMPLE_RATE = 22_050
-        const val VOLUME_EPSILON = 0.001f
+    internal companion object {
+        private const val TAG = "MusicPlayer"
+        private const val SAMPLE_RATE = 22_050
+        private const val VOLUME_EPSILON = 0.001f
 
-        fun isSystemMusicActive(context: Context): Boolean {
+        private fun isSystemMusicActive(context: Context): Boolean {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
             return am.isMusicActive
         }
@@ -325,12 +325,10 @@ class MusicPlayer internal constructor(
                     .setBufferSizeInBytes(pcm.size)
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
-                if (track.state != AudioTrack.STATE_INITIALIZED) {
-                    track.release()
-                    return null
-                }
-                val written = track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-                if (written <= 0) {
+                // Before its data is written a static track is in STATE_NO_STATIC_DATA, only then STATE_INITIALIZED.
+                val written = if (track.state == AudioTrack.STATE_UNINITIALIZED) 0 else track.write(pcm, 0, pcm.size)
+                if (written <= 0 || track.state != AudioTrack.STATE_INITIALIZED) {
+                    Log.w(TAG, "music disabled: static track not ready (written $written, state ${track.state})")
                     track.release()
                     return null
                 }
@@ -356,7 +354,7 @@ class MusicPlayer internal constructor(
         }
 
         /** Extracts the raw PCM `data` chunk payload from a WAV file in `res/raw`. */
-        fun loadWavPcm(context: Context, resId: Int): ByteArray? {
+        private fun loadWavPcm(context: Context, resId: Int): ByteArray? {
             val bytes = context.resources.openRawResource(resId).use { it.readBytes() }
             if (bytes.size < 44) return null
             if (String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF") return null
