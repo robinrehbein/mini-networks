@@ -168,7 +168,7 @@ class TutorialFlowTest {
         val p = renderer.toScreen(cell.center)
         tapAt(view, p.x, p.y)
         val router = w.nodes.single { it.kind == NodeKind.ROUTER }
-        for (n in t.phones) assertTrue(w.connect(n, router, CableType.ISDN))
+        for (n in t.phones + t.callServer!!) assertTrue(w.connect(n, router, CableType.ISDN))
         play(view, 0.1f)
         assertEquals(TutorialStep.BANDWIDTH, t.step)
 
@@ -217,7 +217,7 @@ class TutorialFlowTest {
         assertTrue(w.connect(t.pc, t.mailServer, CableType.ISDN))
         play(view, 0.1f)
         val router = w.placeRouter(t.phones[0].cellX - 1, t.phones[0].cellY)!!
-        for (n in t.phones) assertTrue(w.connect(n, router, CableType.ISDN))
+        for (n in t.phones + t.callServer!!) assertTrue(w.connect(n, router, CableType.ISDN))
         play(view, 0.1f)
         assertTrue(w.connect(t.tv!!, t.streamServer!!, CableType.DSL))
         play(view, 0.1f)
