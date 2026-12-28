@@ -550,13 +550,42 @@ class World(
 
     /**
      * The layout a new cable from [a] to [b] gets: an L along the grid with the given [bend], or, without one,
-     * the bend that pays less for terrain (water, mountains; horizontal first on a tie).
+     * the bend that crosses fewer foreign nodes (ties: less terrain cost, then horizontal first).
      */
     fun planLayout(a: Cell, b: Cell, bend: Bend? = null): CableLayout {
         if (bend != null) return CableLayout.between(a, b, bend)
+        if (a.x == b.x || a.y == b.y) return CableLayout.between(a, b, Bend.HORIZONTAL_FIRST)
+        val fh = foreignNodesOn(a, b, Bend.HORIZONTAL_FIRST)
+        val fv = foreignNodesOn(a, b, Bend.VERTICAL_FIRST)
+        if (fv < fh) return CableLayout.between(a, b, Bend.VERTICAL_FIRST)
+        if (fh < fv) return CableLayout.between(a, b, Bend.HORIZONTAL_FIRST)
         val h = CableLayout.between(a, b, Bend.HORIZONTAL_FIRST)
         val v = CableLayout.between(a, b, Bend.VERTICAL_FIRST)
         return if (terrainExtraOn(v) < terrainExtraOn(h)) v else h
+    }
+
+    /** Number of nodes (other than any whose footprint covers [a] or [b]) crossed by the L-shaped route with [bend]. */
+    private fun foreignNodesOn(a: Cell, b: Cell, bend: Bend): Int {
+        val minX = minOf(a.x, b.x); val maxX = maxOf(a.x, b.x)
+        val minY = minOf(a.y, b.y); val maxY = maxOf(a.y, b.y)
+        val cx = if (bend == Bend.HORIZONTAL_FIRST) b.x else a.x
+        val cy = if (bend == Bend.HORIZONTAL_FIRST) a.y else b.y
+        var count = 0
+        for (i in nodeList.indices) {
+            val fp = nodeList[i].footprint
+            var endpoint = false
+            var hits = false
+            for (j in fp.indices) {
+                val c = fp[j]
+                if (c == a || c == b) {
+                    endpoint = true
+                    break
+                }
+                if ((c.y == cy && c.x in minX..maxX) || (c.x == cx && c.y in minY..maxY)) hits = true
+            }
+            if (!endpoint && hits) count++
+        }
+        return count
     }
 
     fun planLayout(a: Node, b: Node, bend: Bend? = null) = planLayout(a.cell, b.cell, bend)
