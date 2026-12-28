@@ -145,6 +145,7 @@
     <string name="menu_main">メインメニュー</string>
     <string name="menu_back">戻る</string>
     <string name="settings_sound">サウンド</string>
+    <string name="settings_music">音楽</string>
     <string name="settings_haptics">振動</string>
     <string name="settings_overview">フラット表示</string>
     <string name="settings_free_rotation">自由回転</string>

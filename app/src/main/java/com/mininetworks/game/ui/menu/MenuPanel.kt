@@ -17,7 +17,7 @@ import kotlin.math.abs
 /** What a menu entry does when tapped. */
 enum class MenuAction {
     PLAY, CONTINUE, SETTINGS, RESUME, RESTART, MAIN_MENU, BACK, PLAY_AGAIN, TUTORIAL,
-    TOGGLE_SOUND, TOGGLE_HAPTICS, TOGGLE_OVERVIEW, TOGGLE_COLORBLIND,
+    TOGGLE_SOUND, TOGGLE_MUSIC, TOGGLE_HAPTICS, TOGGLE_OVERVIEW, TOGGLE_COLORBLIND,
     /** Settings: two-finger rotation stays at any angle instead of snapping to right angles. */
     TOGGLE_FREE_ROTATION,
     /** Game over: go on once (after a rewarded video unless ads are removed). */

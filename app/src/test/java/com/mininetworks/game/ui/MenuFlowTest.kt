@@ -443,6 +443,34 @@ class MenuFlowTest {
     }
 
     @Test
+    fun musicAndSoundTogglesAreIndependentAndPersist() {
+        val view = newView()
+        assertTrue(view.musicEnabled)
+        assertTrue(SettingsStore(app).load().sound)
+        assertTrue(SettingsStore(app).load().music)
+
+        tap(view, MenuAction.SETTINGS)
+        tap(view, MenuAction.TOGGLE_MUSIC)
+        assertFalse(view.musicEnabled)
+        assertFalse(SettingsStore(app).load().music)
+        assertTrue("music off does not switch sound off", SettingsStore(app).load().sound)
+
+        tap(view, MenuAction.TOGGLE_SOUND)
+        assertFalse(SettingsStore(app).load().sound)
+        assertFalse(SettingsStore(app).load().music)
+
+        tap(view, MenuAction.TOGGLE_MUSIC)
+        assertTrue(view.musicEnabled)
+        assertTrue(SettingsStore(app).load().music)
+        assertFalse("music on does not switch sound on", SettingsStore(app).load().sound)
+
+        val restarted = newView()
+        assertTrue(restarted.musicEnabled)
+        assertTrue(SettingsStore(app).load().music)
+        assertFalse(SettingsStore(app).load().sound)
+    }
+
+    @Test
     fun backOnMainMenuExits() {
         val view = newView()
         var exited = false

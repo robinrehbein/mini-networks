@@ -24,6 +24,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowInsets
 import com.mininetworks.game.R
+import com.mininetworks.game.audio.MusicPlayer
 import com.mininetworks.game.audio.Sound
 import com.mininetworks.game.audio.SoundPlayer
 import com.mininetworks.game.data.GameSettings
@@ -279,6 +280,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private var dailyExpiredHinted = false
     private var settings = GameSettings()
     private val sounds = SoundPlayer(context)
+    private val music = MusicPlayer(context)
     private val soundCues = SoundCues()
     private var hasSave = false
     /** True once [ensureLoaded] read the settings and looked for a save. */
@@ -825,6 +827,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         // Coming back from a full-screen ad: its result normally arrives right away; the timeout counts from here.
         pendingAdSeconds = 0f
         sounds.open()
+        music.open()
         running = true
         loop = thread(name = "GameLoop") { runLoop() }
     }
@@ -844,6 +847,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             loop = null
         }
         sounds.close()
+        music.close()
         // Safe: the game thread has ended.
         if (failFocusUntil != null) showGameOverCard(askReview = false)
         // A gesture that started before the pause never gets its release; drop it with everything it armed.
@@ -1035,6 +1039,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             else hintQueue.removeFirstOrNull()?.let { showHint(it, LONG_HINT_SECONDS) }
         }
         toast.update(animTime)
+        val overload = if (screen == Screen.PLAYING) world.nodes.maxOfOrNull { if (it.kind == NodeKind.CLIENT) it.overload else 0f } ?: 0f else 0f
+        music.update(animStep, overload, quiet = screen != Screen.PLAYING)
         renderer.stepCamera(animStep, world)
     }
 
@@ -1519,6 +1525,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
 
     /** The volume of each of [playedSounds], for tests. */
     internal val playedVolumes: List<Float> get() = sounds.volumes
+    /** Whether background music is enabled in settings, for tests. */
+    internal val musicEnabled: Boolean get() = music.enabled
 
     /** The accent line of the menu card on top (a new best, the daily streak), or null, for tests. */
     internal val menuHighlight: String? get() = menuPage()?.highlight
@@ -4384,6 +4392,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             title = context.getString(R.string.menu_settings),
             items = listOf(
                 MenuItem.Toggle(MenuAction.TOGGLE_SOUND, context.getString(R.string.settings_sound), settings.sound),
+                MenuItem.Toggle(MenuAction.TOGGLE_MUSIC, context.getString(R.string.settings_music), settings.music),
                 MenuItem.Toggle(MenuAction.TOGGLE_HAPTICS, context.getString(R.string.settings_haptics), settings.haptics),
                 MenuItem.Button(MenuAction.APPEARANCE, context.getString(R.string.settings_appearance)),
                 MenuItem.Button(MenuAction.TUTORIAL, context.getString(R.string.settings_tutorial)),
@@ -4562,6 +4571,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                 if (!gameInProgress) showWorld(DemoCity.build())
             }
             MenuAction.TOGGLE_SOUND -> updateSettings(settings.copy(sound = !settings.sound))
+            MenuAction.TOGGLE_MUSIC -> updateSettings(settings.copy(music = !settings.music))
             MenuAction.TOGGLE_HAPTICS -> updateSettings(settings.copy(haptics = !settings.haptics))
             MenuAction.TOGGLE_OVERVIEW -> updateSettings(settings.copy(overviewMode = !settings.overviewMode))
             MenuAction.TOGGLE_FREE_ROTATION -> updateSettings(settings.copy(freeRotation = !settings.freeRotation))
@@ -5265,6 +5275,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private fun applySettings(s: GameSettings) {
         settings = s
         sounds.enabled = s.sound
+        music.enabled = s.music
         ServiceColors.colorblind = s.colorblind
         // Cosmetics (docs/TOP100.md C5): only what an achievement unlocked; anything else falls back to the default.
         val unlocked = tracker.unlocked

@@ -155,6 +155,7 @@
     <string name="menu_main">Hauptmenü</string>
     <string name="menu_back">Zurück</string>
     <string name="settings_sound">Ton</string>
+    <string name="settings_music">Musik</string>
     <string name="settings_haptics">Haptik</string>
     <string name="settings_overview">Flache Übersicht</string>
     <string name="settings_free_rotation">Frei drehen</string>

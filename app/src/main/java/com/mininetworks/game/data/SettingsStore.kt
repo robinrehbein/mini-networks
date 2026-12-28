@@ -7,6 +7,8 @@ import com.mininetworks.game.game.ColorTheme
 /** Player settings. The language is not stored: it follows the system. */
 data class GameSettings(
     val sound: Boolean = true,
+    /** Calm adaptive background music; independent of [sound]. */
+    val music: Boolean = true,
     val haptics: Boolean = true,
     /** Flat renderer instead of the isometric main style. */
     val overviewMode: Boolean = false,
@@ -26,6 +28,7 @@ class SettingsStore(context: Context) {
 
     fun load() = GameSettings(
         sound = prefs.getBoolean(KEY_SOUND, true),
+        music = prefs.getBoolean(KEY_MUSIC, true),
         haptics = prefs.getBoolean(KEY_HAPTICS, true),
         overviewMode = prefs.getBoolean(KEY_OVERVIEW, false),
         colorblind = prefs.getBoolean(KEY_COLORBLIND, false),
@@ -51,6 +54,7 @@ class SettingsStore(context: Context) {
     fun save(s: GameSettings) {
         prefs.edit()
             .putBoolean(KEY_SOUND, s.sound)
+            .putBoolean(KEY_MUSIC, s.music)
             .putBoolean(KEY_HAPTICS, s.haptics)
             .putBoolean(KEY_OVERVIEW, s.overviewMode)
             .putBoolean(KEY_COLORBLIND, s.colorblind)
@@ -63,6 +67,7 @@ class SettingsStore(context: Context) {
     private companion object {
         const val PREFS = "settings"
         const val KEY_SOUND = "sound"
+        const val KEY_MUSIC = "music"
         const val KEY_HAPTICS = "haptics"
         const val KEY_OVERVIEW = "overview_mode"
         const val KEY_COLORBLIND = "colorblind"

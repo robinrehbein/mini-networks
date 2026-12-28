@@ -152,6 +152,7 @@
     <string name="menu_main">Ana menü</string>
     <string name="menu_back">Geri</string>
     <string name="settings_sound">Ses</string>
+    <string name="settings_music">Müzik</string>
     <string name="settings_haptics">Titreşim</string>
     <string name="settings_overview">Düz görünüm</string>
     <string name="settings_free_rotation">Serbest döndürme</string>

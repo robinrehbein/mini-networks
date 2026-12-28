@@ -159,6 +159,7 @@
     <string name="menu_main">Menu principale</string>
     <string name="menu_back">Indietro</string>
     <string name="settings_sound">Audio</string>
+    <string name="settings_music">Musica</string>
     <string name="settings_haptics">Vibrazione</string>
     <string name="settings_overview">Vista piatta</string>
     <string name="settings_free_rotation">Rotazione libera</string>

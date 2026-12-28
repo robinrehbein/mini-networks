@@ -152,6 +152,7 @@
     <string name="menu_main">Main menu</string>
     <string name="menu_back">Back</string>
     <string name="settings_sound">Sound</string>
+    <string name="settings_music">Music</string>
     <string name="settings_haptics">Haptics</string>
     <string name="settings_overview">Flat overview</string>
     <string name="settings_free_rotation">Free rotation</string>
