@@ -66,7 +66,7 @@ class AccessibleLayoutTest {
         view.drawSnapshot(Canvas(bmp), FormFactorScreenshotTest.busyHud(), bmp.width, bmp.height, time = 1.3f, style = "Iso")
         val nodes = view.accessibilityLayer.nodes.filter { it.key != "hud:map" }
         // Menu, pause, the legend's "?", router, two radios, four cable types, and the view controls: turn both ways, compass, tilt both ways.
-        check(size, "hud", nodes, expectedActions = 15)
+        check(size, "hud", nodes, expectedActions = 15 + roomForHelp(nodes))
     }
 
     /** docs/TOP100.md B5: with the map turned, the view controls below the counters stay apart from everything else. */
@@ -79,7 +79,7 @@ class AccessibleLayoutTest {
         view.drawCurrent(Canvas(bmp))
         val nodes = view.accessibilityLayer.nodes.filter { it.key != "hud:map" }
         assertTrue("${size}: compass shown", nodes.any { it.key == "hud:compass" })
-        check(size, "hud-compass", nodes, expectedActions = 15)
+        check(size, "hud-compass", nodes, expectedActions = 15 + roomForHelp(nodes))
     }
 
     @Test
@@ -94,7 +94,7 @@ class AccessibleLayoutTest {
         val nodes = view.accessibilityLayer.nodes.filter { it.key != "hud:map" }
         assertTrue("${size}: paused banner shown", nodes.any { it.key == "hud:paused" })
         assertTrue("${size}: hint shown", nodes.any { it.key == "hud:hint" })
-        check(size, "hud-paused", nodes, expectedActions = 10 + viewControls(size, nodes))
+        check(size, "hud-paused", nodes, expectedActions = 10 + roomForHelp(nodes) + viewControls(size, nodes))
     }
 
     @Test
@@ -111,9 +111,9 @@ class AccessibleLayoutTest {
         check(size, "daily", view.accessibilityLayer.nodes, expectedActions = 2)
         val game = FormFactorScreenshotTest.busyHud()
         // Pause: resume, legend, settings, restart, main menu;
-        // settings: sound, haptics, appearance, tutorial, privacy choices, privacy policy, back;
+        // settings: sound, music, haptics, appearance, tutorial, privacy choices, privacy policy, back;
         // game over: again, share (docs/TOP100.md D2), main menu.
-        for ((screen, actions) in listOf(Screen.PAUSED to 5, Screen.SETTINGS to 7, Screen.APPEARANCE to 6, Screen.GAME_OVER to 3)) {
+        for ((screen, actions) in listOf(Screen.PAUSED to 5, Screen.SETTINGS to 8, Screen.APPEARANCE to 6, Screen.GAME_OVER to 3)) {
             bmp.eraseColor(0)
             view.drawSnapshot(Canvas(bmp), game, bmp.width, bmp.height, time = 1.3f, style = "Iso", screen = screen)
             check(size, screen.name, view.accessibilityLayer.nodes, expectedActions = actions)
@@ -331,13 +331,13 @@ class AccessibleLayoutTest {
                 val where = "$lang, $size"
                 val world = FormFactorScreenshotTest.busyHud()
                 view.drawSnapshot(Canvas(bmp), world, bmp.width, bmp.height, time = 1.3f, style = "Iso")
-                check(where, "hud", view.accessibilityLayer.nodes.filter { it.key != "hud:map" }, expectedActions = 15)
+                view.accessibilityLayer.nodes.filter { it.key != "hud:map" }.let { check(where, "hud", it, expectedActions = 15 + roomForHelp(it)) }
                 view.accessibilityLayer.performAction(view.accessibilityLayer.idOf("hud:pause"), android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null)
                 view.accessibilityLayer.performAction(view.accessibilityLayer.idOf("hud:cable:FIBER"), android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null)
                 view.advance(0f)
                 view.drawCurrent(Canvas(bmp))
                 val paused = view.accessibilityLayer.nodes.filter { it.key != "hud:map" }
-                check(where, "hud-paused", paused, expectedActions = 10 + viewControls(where, paused))
+                check(where, "hud-paused", paused, expectedActions = 10 + roomForHelp(paused) + viewControls(where, paused))
                 val reward = GameView(app).also { it.accessibilityLayer.forceActive = true; it.monetization = FakeMonetization(owned = mutableSetOf(Entitlements.REMOVE_ADS)) }
                 bmp.eraseColor(0)
                 reward.drawSnapshot(Canvas(bmp), FormFactorScreenshotTest.rewardWorld(), bmp.width, bmp.height, time = 1.3f, style = "Iso")
@@ -386,6 +386,12 @@ class AccessibleLayoutTest {
         const val MIN_REASON_SP = 12f
         /** Smallest label size of the game-over card's entries, in sp at font scale 1. */
         const val MIN_ENTRY_SP = 14f
+    }
+
+    /** 1 where the "?" fits beside the speed button; where it does not, the speed button has its place. */
+    private fun roomForHelp(nodes: List<UiNode>): Int {
+        assertTrue("the speed button is always there", nodes.any { it.key == "hud:speed" })
+        return if (nodes.any { it.key == "hud:help" }) 1 else 0
     }
 
     /**

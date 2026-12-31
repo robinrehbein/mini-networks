@@ -293,6 +293,20 @@ class World(
     var lastNews: WeekNews? = null; private set
     var lastNewsTime = 0f; private set
 
+    /** Real seconds the player has spent building while the game was paused; only for [effectTime], never saved. */
+    private var pausedSeconds = 0f
+
+    /**
+     * The clock of the building effects ([Cable.builtAt], [Cable.upgradedAt], [Node.upgradedAt]): like [time], but it
+     * also runs while the game is paused, where the player goes on building and has to see it. No rule may read it.
+     */
+    val effectTime get() = time + pausedSeconds
+
+    /** Lets the building effects run on for [dt] seconds of a pause; the game itself stands still. */
+    fun passPause(dt: Float) {
+        if (dt > 0f) pausedSeconds += dt
+    }
+
     /** How far the current week has run, 0 until 1; always 0 in a [guided] world, whose calendar stands still. */
     val weekProgress get() = if (guided) 0f else (time % Tuning.WEEK_SECONDS) / Tuning.WEEK_SECONDS
 
@@ -588,7 +602,7 @@ class World(
         if (gameOver || connectError(a, b, type, bend) != null) return false
         val layout = planLayout(a, b, bend)
         val cost = cableCost(layout, type)
-        val cable = Cable(a, b, type, cost, layout, waterCellsOn(layout)).also { it.builtAt = time }
+        val cable = Cable(a, b, type, cost, layout, waterCellsOn(layout)).also { it.builtAt = effectTime }
         cableList += cable
         pay(cost)
         cable.countedLaid = true
@@ -615,7 +629,7 @@ class World(
         pay(newCost - c.cost)
         c.cost = newCost
         c.type = type
-        c.upgradedAt = time
+        c.upgradedAt = effectTime
         c.countedUpgrades++
         if (counters.upgradeCredit > 0) counters.upgradeCredit-- else counters.cableUpgrades++
         if (type == CableType.FIBER) countFiber(c)
@@ -691,7 +705,7 @@ class World(
         val layout = planLayout(newA, newB, bend)
         val cost = cableCost(layout, c.type)
         val moved = Cable(newA, newB, c.type, cost, layout, waterCellsOn(layout)).also {
-            it.builtAt = time
+            it.builtAt = effectTime
             it.upgradedAt = c.upgradedAt
             it.countedLaid = c.countedLaid
             it.countedFiber = c.countedFiber
@@ -839,7 +853,7 @@ class World(
         if (serverVouchers > 0) serverVouchers-- else pay(Tuning.SERVER_UPGRADE_COST[n.level - 1])
         if (n.level + 1 == Tuning.DATA_CENTER_LEVEL) n.footprint = dataCenterFootprint(n)!!
         n.level++
-        n.upgradedAt = time
+        n.upgradedAt = effectTime
         counters.serverUpgrades++
         if (n.isDataCenter) counters.dataCenters++
         return true
@@ -929,22 +943,41 @@ class World(
         return addRouter(cx, cy).also { it.countedPlacement = true }
     }
 
-    /** Null when [n] can go back into stock ([pickUp]), otherwise the reason. */
+    /**
+     * Null when [n] can go back into stock ([pickUp]), otherwise the reason. Cell towers stay where they are: a new one
+     * sends with the newest generation, so picking up an old one would upgrade it for free.
+     */
     fun pickUpError(n: Node): PickUpError? = when {
-        n.kind != NodeKind.ROUTER || n !in nodeList -> PickUpError.NOT_A_ROUTER
+        (n.kind != NodeKind.ROUTER && n.kind != NodeKind.ACCESS_POINT) || n !in nodeList -> PickUpError.NOT_A_ROUTER
         ports(n) > 0 -> PickUpError.HAS_CABLES
         incidentList.any { it.node === n } -> PickUpError.INCIDENT
         else -> null
     }
 
-    /** Takes a router without cables off the map and back into stock, so a misplaced one costs nothing. */
+    /**
+     * Takes a router or access point without cables off the map and back into stock, so a misplaced one costs nothing;
+     * the 5 GHz upgrade of an access point is paid back.
+     */
     fun pickUp(n: Node): Boolean {
         if (gameOver || pickUpError(n) != null) return false
         nodeList.remove(n)
         for (i in nodeList.indices) nodeList[i].index = i
-        if (!unlimited) routersAvailable++
+        val accessPoint = n.kind == NodeKind.ACCESS_POINT
+        if (!unlimited) {
+            if (accessPoint) accessPointsAvailable++ else routersAvailable++
+            if (n.fiveGhz) budget += Wifi.UPGRADE_5_GHZ_COST
+        }
         // Back in stock for free: placing it again counts nothing new (see [GameCounters]).
-        if (n.countedPlacement) counters.routerCredit++
+        if (n.countedPlacement) {
+            if (accessPoint) counters.accessPointCredit++ else counters.routerCredit++
+        }
+        // A packet whose route still names the node (its past or a later hop) goes back to its sender: a save with such a
+        // route does not load.
+        val lost = packets.filter { n in it.route }
+        if (lost.isNotEmpty()) {
+            lost.forEach { it.origin.pending.addFirst(it.service) }
+            packets.removeAll(lost.toSet())
+        }
         networkChanged()
         return true
     }
@@ -961,14 +994,14 @@ class World(
         when (type) {
             RadioType.WLAN -> {
                 if (!unlimited) accessPointsAvailable--
-                counters.accessPoints++
+                if (counters.accessPointCredit > 0) counters.accessPointCredit-- else counters.accessPoints++
             }
             RadioType.CELL -> {
                 if (!unlimited) cellTowersAvailable--
                 counters.cellTowers++
             }
         }
-        return addRadio(type, cx, cy)
+        return addRadio(type, cx, cy).also { it.countedPlacement = true }
     }
 
     // ---------------------------------------------------------------- wireless
@@ -1023,7 +1056,7 @@ class World(
         pay(Wifi.UPGRADE_5_GHZ_COST)
         ap.fiveGhz = true
         ap.channel = Wifi.CHANNELS_5_GHZ.first()
-        ap.upgradedAt = time
+        ap.upgradedAt = effectTime
         networkChanged()
         return true
     }
@@ -1046,7 +1079,7 @@ class World(
         val next = tower.cellGeneration!!.next!!
         pay(next.upgradeCost)
         tower.cellGeneration = next
-        tower.upgradedAt = time
+        tower.upgradedAt = effectTime
         networkChanged()
         return true
     }
@@ -1506,6 +1539,38 @@ class World(
         return Incident(IncidentKind.POWER_OUTAGE, null, node, 0f).also { incidentList += it }
     }
 
+    /** True while [updateAmbient] is stepping decorative traffic; suppresses delivery counters and arrival events. */
+    private var ambient = false
+
+    /**
+     * Advances packet traffic calmly for the background demo town behind the main menu: packets travel along existing
+     * cables and light new requests flow out, with no week progression, growth, incidents, overload, sound cues,
+     * delivery counters, reward offers or game over.
+     */
+    fun updateAmbient(dt: Float) {
+        if (dt <= 0f || gameOver) return
+        ambient = true
+        try {
+            recountLoads()
+            val served = availableServices
+            for (i in nodeList.indices) {
+                val n = nodeList[i]
+                if (n.kind != NodeKind.CLIENT) continue
+                n.overload = 0f
+                n.requestTimer -= dt * AMBIENT_REQUEST_RATE
+                if (n.requestTimer <= 0f) {
+                    request(n, served)
+                    while (n.pending.size > 1) n.pending.removeLast()
+                }
+                n.dispatchCooldown -= dt
+                if (n.pending.isNotEmpty() && n.dispatchCooldown <= 0f) dispatch(n)
+            }
+            movePackets(dt)
+        } finally {
+            ambient = false
+        }
+    }
+
     /** Advances the simulation by [dt] seconds. Does nothing after game over or while a [rewardOffer] is open. */
     fun update(dt: Float) {
         if (gameOver || rewardOffer != null) return
@@ -1719,13 +1784,15 @@ class World(
                 }
                 p.isResponse -> {
                     arrived += p
-                    delivered++
-                    counters.deliveredBy[p.service.ordinal]++
-                    arrivalList += Arrival(p.origin, p.service, isResponse = true, time)
+                    if (!ambient) {
+                        delivered++
+                        counters.deliveredBy[p.service.ordinal]++
+                        arrivalList += Arrival(p.origin, p.service, isResponse = true, time)
+                    }
                 }
                 else -> {
                     p.route.last().tokens -= 1f
-                    arrivalList += Arrival(p.route.last(), p.service, isResponse = false, time)
+                    if (!ambient) arrivalList += Arrival(p.route.last(), p.service, isResponse = false, time)
                     arrived += p
                     val response = Packet(p.service, p.origin, p.route.asReversed(), isResponse = true)
                     responses += response
@@ -1966,6 +2033,8 @@ class World(
         /** Save characters of [Terrain], by ordinal: land, water, mountain, high-rise. */
         private const val TERRAIN_CHARS = ".~^#"
         /** Radio links to a neighbour can be short; packets on them still take a visible moment. */
+        /** Slower request cadence for decorative ambient traffic behind the main menu. */
+        private const val AMBIENT_REQUEST_RATE = 0.55f
         private const val MIN_LINK_LENGTH = 0.5f
         /** Sampling step along a radio's line of sight, in cells. */
         private const val SIGHT_STEP = 0.1f

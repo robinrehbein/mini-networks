@@ -17,6 +17,7 @@ import com.mininetworks.game.render.ViewInsets
 import com.mininetworks.game.render.fill
 import com.mininetworks.game.render.shade
 import com.mininetworks.game.render.stroke
+import com.mininetworks.game.ui.TextCenter
 import com.mininetworks.game.ui.TextScale
 import com.mininetworks.game.ui.UiNode
 import com.mininetworks.game.ui.TextWrap
@@ -256,7 +257,7 @@ class SceneryPicker(context: Context) {
         val shown = fit(title, titleRoom)
         val half = text.measureText(shown) / 2f
         val cx = if (titleLeft + half <= titleRight - half) (width / 2f).coerceIn(titleLeft + half, titleRight - half) else (titleLeft + titleRight) / 2f
-        val titleBaseline = titleTop + (if (wrapped) titleDp * u else pillPx) / 2f + text.textSize * 0.35f
+        val titleBaseline = TextCenter.baseline(titleTop + (if (wrapped) titleDp * u else pillPx) / 2f, text)
         canvas.drawText(shown, cx, titleBaseline, text)
         drawnNodes += UiNode("scenery:title", RectF(cx - half, titleTop, cx + half, titleBaseline + text.textSize * 0.3f), title, UiNode.Kind.HEADING)
 
@@ -413,7 +414,7 @@ class SceneryPicker(context: Context) {
             if (card.buy && i == 1) {
                 // The price (or "alone or in the pack") on a gold badge: buying reads apart from playing towards it.
                 val w = text.measureText(shown) + 20f * u
-                val h = m.status * s * 1.35f
+                val h = m.status * s * 1.45f
                 val top = y - m.status * s * 1.05f
                 fillP.color = 0xFFF2B705.toInt().shade(-0.25f)
                 canvas.drawRoundRect(cx - w / 2f, top + 2f * u, cx + w / 2f, top + h + 2f * u, h / 2f, h / 2f, fillP)
@@ -421,8 +422,10 @@ class SceneryPicker(context: Context) {
                 canvas.drawRoundRect(cx - w / 2f, top, cx + w / 2f, top + h, h / 2f, h / 2f, fillP)
                 text.color = ink
                 text.typeface = Typeface.DEFAULT_BOLD
+                canvas.drawText(shown, cx, TextCenter.baseline(top + h / 2f, text), text)
+            } else {
+                canvas.drawText(shown, cx, y - m.status * s * 0.3f, text)
             }
-            canvas.drawText(shown, cx, y - m.status * s * 0.3f, text)
             text.typeface = Typeface.DEFAULT
         }
         card.progress?.let { p ->
@@ -467,7 +470,7 @@ class SceneryPicker(context: Context) {
         text.textAlign = Paint.Align.CENTER
         text.typeface = Typeface.DEFAULT_BOLD
         text.color = if (primary) 0xFFFFFFFF.toInt() else ink
-        canvas.drawText(fit(label, r.width() - 24f * u), r.centerX(), r.centerY() + sink + text.textSize * 0.35f, text)
+        canvas.drawText(fit(label, r.width() - 24f * u), r.centerX(), TextCenter.baseline(r.centerY() + sink, text), text)
     }
 
     /**

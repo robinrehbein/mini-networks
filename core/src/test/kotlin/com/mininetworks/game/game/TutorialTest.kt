@@ -104,7 +104,7 @@ class TutorialTest {
     }
 
     @Test
-    fun routerStepNeedsTheRouterCabledTwice() {
+    fun routerStepNeedsBothPhonesRoutedThroughARouter() {
         val t = playTo(TutorialStep.PLACE_ROUTER)
         val w = t.world
         val at = w.nearestFree(Cell(t.phones[0].cellX - 2, t.phones[0].cellY + 1))!!
@@ -113,8 +113,172 @@ class TutorialTest {
         assertTrue(w.connect(t.phones[0], r, CableType.ISDN))
         assertFalse("a router with one cable distributes nothing yet", t.update())
         assertTrue(w.connect(r, t.callServer!!, CableType.ISDN))
+        assertFalse("second phone still has no route for calls", t.update())
+        assertTrue(w.connect(t.phones[1], r, CableType.ISDN))
         assertTrue(t.update())
         assertEquals(TutorialStep.BANDWIDTH, t.step)
+    }
+
+    @Test
+    fun routerStepRequiresWorkingCallRoutesThroughARouter() {
+        // Direct cables without any router do not finish step 2.
+        val direct = playTo(TutorialStep.PLACE_ROUTER)
+        for (p in direct.phones) assertTrue(direct.world.connect(p, direct.callServer!!, CableType.ISDN))
+        assertFalse("direct cables use no router", direct.update())
+        assertEquals(TutorialStep.PLACE_ROUTER, direct.step)
+
+        // Connecting only the two phones to a router (without the telephony server) does not finish step 2.
+        val noServer = playTo(TutorialStep.PLACE_ROUTER)
+        val spot = noServer.world.nearestFree(Cell(noServer.phones[0].cellX - 2, noServer.phones[0].cellY + 1))!!
+        val near = noServer.world.placeRouter(spot.x, spot.y)!!
+        for (p in noServer.phones) assertTrue(noServer.world.connect(p, near, CableType.ISDN))
+        assertFalse("phones cannot reach the telephony server yet", noServer.update())
+        assertEquals(TutorialStep.PLACE_ROUTER, noServer.step)
+
+        // A router placed too far away gives a route with ping > 300 ms: step 2 stays open and finishable.
+        val slow = playTo(TutorialStep.PLACE_ROUTER)
+        val w = slow.world
+        val farCell = w.nearestFree(Cell(w.unlocked.right - 2, w.unlocked.top + 1))!!
+        val far = w.placeRouter(farCell.x, farCell.y)!!
+        for (n in slow.phones + slow.callServer!!) assertTrue(w.connect(n, far, CableType.ISDN))
+        // Also waste the remaining routers in stock far away so stock recovery is exercised too.
+        while (w.routersAvailable > 0) {
+            val c = w.nearestFree(Cell(w.unlocked.right - 2, w.unlocked.top + 2))!!
+            assertNotNull(w.placeRouter(c.x, c.y))
+        }
+        assertFalse("ping through far router is too high for calls", slow.update())
+        assertEquals(TutorialStep.PLACE_ROUTER, slow.step)
+        assertEquals("guides to place a closer router", TutorialFocus.RouterButton, slow.focus(CableType.ISDN))
+        assertTrue("at least one router in stock to fix it", w.routersAvailable >= 1)
+
+        // Placing a closer router and connecting the phones + telephony server finishes step 2.
+        val closeCell = w.nearestFree(Cell(slow.phones[0].cellX - 2, slow.phones[0].cellY + 1))!!
+        val close = w.placeRouter(closeCell.x, closeCell.y)!!
+        for (n in slow.phones + slow.callServer!!) assertTrue(w.connect(n, close, CableType.ISDN))
+        assertTrue(slow.update())
+        assertEquals(TutorialStep.BANDWIDTH, slow.step)
+    }
+
+    @Test
+    @OptIn(DebugApi::class)
+    fun adversarialPathsNeverSoftlockAnyStep() {
+        val t = Tutorial.start()
+        val w = t.world
+        val farCorner = Cell(w.unlocked.right - 2, w.unlocked.top + 1)
+
+        fun wasteRoutersAndBudget() {
+            // Burn budget permanently on server upgrades where possible.
+            for (n in w.nodes.filter { it.kind == NodeKind.SERVER }) {
+                while (w.upgradeServer(n)) Unit
+            }
+            // Place every router in stock in the far corner.
+            while (w.routersAvailable > 0) {
+                val c = w.nearestFree(farCorner) ?: break
+                w.placeRouter(c.x, c.y) ?: break
+            }
+            // Drain every last coin so budget is literally 0.
+            if (w.budget > 0) w.grant(-w.budget)
+            assertEquals(0, w.budget)
+        }
+
+        fun fillPortsWithFreshRouters(target: Node) {
+            while (w.ports(target) < target.maxPorts) {
+                if (w.routersAvailable == 0) w.grant(0, extraRouters = 1)
+                val c = w.nearestFree(farCorner) ?: break
+                val r = w.placeRouter(c.x, c.y) ?: break
+                val cost = w.cableCost(target, r, CableType.ISDN)
+                if (w.budget < cost) w.grant(cost - w.budget)
+                assertTrue(w.connect(target, r, CableType.ISDN))
+            }
+            assertEquals(target.maxPorts, w.ports(target))
+        }
+
+        // Step 1: saturate both ports of PC and all 4 ports of mail server with dead-end far routers, drain budget & routers.
+        fillPortsWithFreshRouters(t.pc)
+        fillPortsWithFreshRouters(t.mailServer)
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        assertEquals(TutorialStep.LAY_CABLE, t.step)
+        assertTrue("step 1 still completable: ${w.connectError(t.pc, t.mailServer, CableType.ISDN)}", w.connect(t.pc, t.mailServer, CableType.ISDN))
+        run(t, 0.1f)
+        assertEquals(TutorialStep.PLACE_ROUTER, t.step)
+
+        // Step 2: saturate both ports of each phone and all 4 ports of callServer, waste all routers and budget.
+        for (p in t.phones) fillPortsWithFreshRouters(p)
+        fillPortsWithFreshRouters(t.callServer!!)
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        assertEquals(TutorialStep.PLACE_ROUTER, t.step)
+        assertTrue("router stock replenished", w.routersAvailable >= 1)
+        val rCell = w.nearestFree(Cell(t.phones[0].cellX - 2, t.phones[0].cellY + 1))!!
+        val callRouter = w.placeRouter(rCell.x, rCell.y)
+        assertNotNull("can place a router near the phones", callRouter)
+        for (n in t.phones + t.callServer!!) {
+            assertTrue("can cable $n to router: ${w.connectError(n, callRouter!!, CableType.ISDN)}", w.connect(n, callRouter, CableType.ISDN))
+        }
+        run(t, 0.1f)
+        assertEquals(TutorialStep.BANDWIDTH, t.step)
+
+        // Step 3: saturate TV and streaming server ports, waste budget, and ALSO fill PC's 2nd port before step 4!
+        fillPortsWithFreshRouters(t.tv!!)
+        fillPortsWithFreshRouters(t.streamServer!!)
+        if (w.ports(t.pc) < t.pc.maxPorts) {
+            val cost = w.cableCost(t.pc, t.streamServer!!, CableType.ISDN)
+            if (w.budget < cost) w.grant(cost - w.budget)
+            w.connect(t.pc, t.streamServer!!, CableType.ISDN)
+        }
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        assertEquals(TutorialStep.BANDWIDTH, t.step)
+        assertTrue("TV can connect with ISDN: ${w.connectError(t.tv!!, t.streamServer!!, CableType.ISDN)}", w.connect(t.tv!!, t.streamServer!!, CableType.ISDN))
+        run(t, 0.1f)
+        assertTrue(t.tooNarrow())
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        val tvCable = w.cableBetween(t.tv!!, t.streamServer!!)!!
+        assertTrue("TV cable can upgrade to DSL: ${w.upgradeError(tvCable, CableType.DSL)}", w.upgrade(tvCable, CableType.DSL))
+        run(t, 0.1f)
+        assertEquals(TutorialStep.PING, t.step)
+
+        // Step 4: PC entered with both ports used & budget 0; also saturate gameServer ports and drain budget to 0.
+        fillPortsWithFreshRouters(t.gameServer!!)
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        assertEquals(TutorialStep.PING, t.step)
+        assertTrue("PC can lay DSL to game server: ${w.connectError(t.pc, t.gameServer!!, CableType.DSL)}", w.connect(t.pc, t.gameServer!!, CableType.DSL))
+        run(t, 0.1f)
+        assertNotNull(t.tooSlowPingMs())
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        val gameCable = w.cableBetween(t.pc, t.gameServer!!)!!
+        assertTrue("game cable can upgrade to fiber: ${w.upgradeError(gameCable, CableType.FIBER)}", w.upgrade(gameCable, CableType.FIBER))
+        run(t, 0.1f)
+        assertEquals(TutorialStep.OVERLOAD, t.step)
+
+        // Step 5: saturate mailServer and newPc ports, drain budget to 0, then connect with the most expensive cable (fiber).
+        fillPortsWithFreshRouters(t.mailServer)
+        fillPortsWithFreshRouters(t.newPc!!)
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        assertEquals(TutorialStep.OVERLOAD, t.step)
+        assertTrue("new PC can connect with fiber: ${w.connectError(t.newPc!!, t.mailServer, CableType.FIBER)}", w.connect(t.newPc!!, t.mailServer, CableType.FIBER))
+        run(t, 1.5f)
+        assertEquals(TutorialStep.PORTS, t.step)
+
+        // Step 6: the mail server full, every router placed far off, budget 0. A far router that hangs on the server will
+        // do, and its cables are paid for even with the most expensive technology.
+        fillPortsWithFreshRouters(t.mailServer)
+        wasteRoutersAndBudget()
+        run(t, 0.1f)
+        assertEquals(TutorialStep.PORTS, t.step)
+        val shared = w.nodes.filter { it.kind == NodeKind.ROUTER && w.cableBetween(it, t.mailServer) != null && w.ports(it) <= it.maxPorts - 2 }
+            .minBy { r -> t.officePcs.sumOf { w.cableCost(r, it, CableType.FIBER) } }
+        for (n in t.officePcs) {
+            assertTrue("can cable $n to the shared router: ${w.connectError(n, shared, CableType.FIBER)}", w.connect(n, shared, CableType.FIBER))
+        }
+        run(t, 0.1f)
+        assertEquals(TutorialStep.DONE, t.step)
+        assertTrue(t.finished)
     }
 
     @Test
@@ -234,6 +398,27 @@ class TutorialTest {
         assertEquals(Tutorial.STEPS, t.number)
         assertEquals(TutorialFocus.None, t.focus(CableType.DSL))
         assertFalse(t.update())
+    }
+
+    /** No router on the map or in stock and no budget: step 6 hands out another router and the budget to cable it. */
+    @Test
+    @OptIn(DebugApi::class)
+    fun portsStepNeverRunsOutOfRouters() {
+        val t = playTo(TutorialStep.PORTS)
+        val w = t.world
+        for (r in w.nodes.filter { it.kind == NodeKind.ROUTER }) {
+            for (c in w.cables.filter { it.connects(r) }) w.removeCable(c)
+            assertTrue(w.pickUp(r))
+        }
+        w.grant(-w.budget, extraRouters = -w.routersAvailable)
+        assertEquals(0, w.routersAvailable)
+        run(t, 0.1f)
+        assertEquals(1, w.routersAvailable)
+        val at = w.nearestFree(Cell(t.officePcs[1].cellX + 1, t.officePcs[1].cellY))!!
+        val shared = w.placeRouter(at.x, at.y)!!
+        for (n in t.officePcs + t.mailServer) assertTrue("$n: ${w.connectError(n, shared, CableType.FIBER)}", w.connect(n, shared, CableType.FIBER))
+        run(t, 0.1f)
+        assertTrue(t.finished)
     }
 
     @Test

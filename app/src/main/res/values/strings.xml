@@ -145,6 +145,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Verkabel deine Stadt – von ISDN bis Glasfaser</string>
     <string name="menu_play">Spielen</string>
+    <string name="menu_new_game">Neues Spiel</string>
     <string name="menu_continue">Fortsetzen</string>
     <string name="menu_settings">Einstellungen</string>
     <string name="menu_best">Bestwert: %1$d</string>
@@ -155,6 +156,7 @@
     <string name="menu_main">Hauptmenü</string>
     <string name="menu_back">Zurück</string>
     <string name="settings_sound">Ton</string>
+    <string name="settings_music">Musik</string>
     <string name="settings_haptics">Haptik</string>
     <string name="settings_overview">Flache Übersicht</string>
     <string name="settings_free_rotation">Frei drehen</string>
@@ -256,10 +258,11 @@
     <string name="place_error_locked">Dieses Feld ist noch nicht erschlossen</string>
     <string name="place_error_occupied">Das Feld ist schon belegt</string>
     <string name="place_error_terrain">Nur auf freiem Land</string>
-    <string name="hint_router_pick_up">Router ohne Kabel · nochmal antippen: zurück ins Lager</string>
+    <string name="hint_node_pick_up">%1$s ohne Kabel · nochmal antippen: zurück ins Lager</string>
     <string name="router_error_has_cables">Router hat noch Kabel · erst die Kabel entfernen, dann zurück ins Lager</string>
     <string name="router_error_incident">Störfall am Router · erst danach zurück ins Lager</string>
-    <string name="hint_router_picked_up">Router zurück im Lager</string>
+    <string name="hint_node_picked_up">%1$s zurück im Lager</string>
+    <string name="hint_speed_auto_slow">Gerät überlastet – Tempo wieder auf 1×</string>
     <string name="server_tier">Stufe %1$d</string>
     <string name="server_tier_data_center">Rechenzentrum</string>
     <string name="hint_server_preview">%1$s → %2$s für %3$d · nochmal antippen</string>
@@ -307,6 +310,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menü</string>
     <string name="a11y_pause">Uhr anhalten</string>
+    <string name="a11y_speed">Doppeltes Tempo</string>
     <string name="a11y_compass">Karte nach Norden drehen</string>
     <string name="a11y_offscreen_overload">%1$s außerhalb der Ansicht %2$s überlastet (%3$d wartend) – hinschwenken</string>
     <string name="a11y_offscreen_warning">%1$s außerhalb der Ansicht %2$s staut sich (%3$d wartend) – hinschwenken</string>

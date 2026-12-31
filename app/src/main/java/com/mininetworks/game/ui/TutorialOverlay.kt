@@ -244,7 +244,7 @@ class TutorialOverlay(private val context: Context) {
             canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, fillP)
             text.color = muted
             text.textAlign = Paint.Align.CENTER
-            canvas.drawText(fit(label, w - 8 * density), r.centerX(), r.centerY() + text.textSize * 0.35f, text)
+            canvas.drawText(fit(label, w - 8 * density), r.centerX(), TextCenter.baseline(r, text), text)
             text.textAlign = Paint.Align.LEFT
             targets += RectF(r) to SKIP
             drawnNodes += UiNode("tutorial:$SKIP", RectF(r), label, UiNode.Kind.BUTTON)
@@ -263,7 +263,7 @@ class TutorialOverlay(private val context: Context) {
         if (text.measureText(label) > room) text.textSize = maxOf(text.textSize * room / text.measureText(label), text.textSize * 0.7f)
         text.textAlign = Paint.Align.CENTER
         text.color = if (primary) 0xFFFFFFFF.toInt() else ink
-        canvas.drawText(fit(label, room), rect.centerX(), rect.centerY() + sink + text.textSize * 0.35f, text)
+        canvas.drawText(fit(label, room), rect.centerX(), TextCenter.baseline(rect.centerY() + sink, text), text)
         text.textAlign = Paint.Align.LEFT
         targets += RectF(rect) to id
         drawnNodes += UiNode("tutorial:$id", RectF(rect), label, UiNode.Kind.BUTTON)

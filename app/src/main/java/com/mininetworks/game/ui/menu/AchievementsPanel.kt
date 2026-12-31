@@ -9,6 +9,7 @@ import com.mininetworks.game.render.ViewInsets
 import com.mininetworks.game.render.fill
 import com.mininetworks.game.render.shade
 import com.mininetworks.game.render.stroke
+import com.mininetworks.game.ui.TextCenter
 import com.mininetworks.game.ui.TextScale
 import com.mininetworks.game.ui.UiNode
 import com.mininetworks.game.ui.TextWrap
@@ -119,13 +120,13 @@ class AchievementsPanel(context: Context) {
             text.textAlign = Paint.Align.CENTER
             text.color = ink
             val cx = (width / 2f).coerceIn(left + backW + 12f * u + titleW / 2f, right - countW - 12f * u - titleW / 2f)
-            val base = top + pillH / 2f + text.textSize * 0.35f
+            val base = TextCenter.baseline(top + pillH / 2f, text)
             canvas.drawText(title, cx, base, text)
             drawnNodes += UiNode("achievement:title", RectF(cx - titleW / 2f, top, cx + titleW / 2f, top + pillH), title, UiNode.Kind.HEADING)
             text.textSize = scale.px(15f)
             text.textAlign = Paint.Align.RIGHT
             text.color = accent.shade(-0.25f)
-            canvas.drawText(count, right, top + pillH / 2f + text.textSize * 0.35f, text)
+            canvas.drawText(count, right, TextCenter.baseline(top + pillH / 2f, text), text)
             drawnNodes += UiNode("achievement:count", RectF(right - countW, top, right, top + pillH), count, UiNode.Kind.TEXT)
             y = top + pillH + 14f * u
         } else {
@@ -271,7 +272,7 @@ class AchievementsPanel(context: Context) {
         }
         text.color = if (t.reached) accent.shade(-0.25f) else muted
         text.textAlign = Paint.Align.RIGHT
-        canvas.drawText(label, r.right - pad, barY + smallSize * 0.35f, text)
+        canvas.drawText(label, r.right - pad, TextCenter.baseline(barY, text), text)
         text.textAlign = Paint.Align.LEFT
         y += smallSize * 1.5f
         t.reward?.let {
@@ -294,7 +295,7 @@ class AchievementsPanel(context: Context) {
         text.textAlign = Paint.Align.CENTER
         text.typeface = Typeface.DEFAULT_BOLD
         text.color = ink
-        canvas.drawText(fit(label, r.width() - 24f * u), r.centerX(), r.centerY() + sink + text.textSize * 0.35f, text)
+        canvas.drawText(fit(label, r.width() - 24f * u), r.centerX(), TextCenter.baseline(r.centerY() + sink, text), text)
     }
 
     /** [s], shortened with an ellipsis if it is wider than [maxWidth] in the current text paint. */

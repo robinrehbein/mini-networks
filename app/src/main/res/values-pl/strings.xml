@@ -156,6 +156,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Okabluj swoje miasto – od ISDN po światłowód</string>
     <string name="menu_play">Graj</string>
+    <string name="menu_new_game">Nowa gra</string>
     <string name="menu_continue">Kontynuuj</string>
     <string name="menu_settings">Ustawienia</string>
     <string name="menu_best">Rekord: %1$d</string>
@@ -166,6 +167,7 @@
     <string name="menu_main">Menu główne</string>
     <string name="menu_back">Wstecz</string>
     <string name="settings_sound">Dźwięk</string>
+    <string name="settings_music">Muzyka</string>
     <string name="settings_haptics">Wibracje</string>
     <string name="settings_overview">Widok płaski</string>
     <string name="settings_free_rotation">Swobodny obrót</string>
@@ -273,10 +275,11 @@
     <string name="place_error_locked">To pole nie jest jeszcze dostępne</string>
     <string name="place_error_occupied">To pole jest już zajęte</string>
     <string name="place_error_terrain">Tylko na wolnym terenie</string>
-    <string name="hint_router_pick_up">Router bez kabli · dotknij ponownie, by oddać go do magazynu</string>
+    <string name="hint_node_pick_up">%1$s bez kabli · dotknij ponownie, by oddać do magazynu</string>
     <string name="router_error_has_cables">Router ma jeszcze kable · usuń je, aby odłożyć go do magazynu</string>
     <string name="router_error_incident">Awaria przy tym routerze · odłóż go, gdy minie</string>
-    <string name="hint_router_picked_up">Router wrócił do magazynu</string>
+    <string name="hint_node_picked_up">%1$s z powrotem w magazynie</string>
+    <string name="hint_speed_auto_slow">Urządzenie przeciążone – powrót do prędkości 1×</string>
     <string name="server_tier">poziom %1$d</string>
     <string name="server_tier_data_center">centrum danych</string>
     <string name="hint_server_preview">%1$s → %2$s za %3$d · dotknij ponownie</string>
@@ -322,6 +325,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menu</string>
     <string name="a11y_pause">Zatrzymaj zegar</string>
+    <string name="a11y_speed">Podwójna prędkość</string>
     <string name="a11y_compass">Obróć mapę na północ</string>
     <string name="a11y_offscreen_overload">%1$s poza ekranem %2$s: przeciążenie (czeka: %3$d) – przejdź tam</string>
     <string name="a11y_offscreen_warning">%1$s poza ekranem %2$s: kolejka rośnie (czeka: %3$d) – przejdź tam</string>

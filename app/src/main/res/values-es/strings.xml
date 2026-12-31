@@ -149,6 +149,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Conecta tu pueblo – de la RDSI a la fibra</string>
     <string name="menu_play">Jugar</string>
+    <string name="menu_new_game">Nueva partida</string>
     <string name="menu_continue">Continuar</string>
     <string name="menu_settings">Ajustes</string>
     <string name="menu_best">Récord: %1$d</string>
@@ -159,6 +160,7 @@
     <string name="menu_main">Menú principal</string>
     <string name="menu_back">Atrás</string>
     <string name="settings_sound">Sonido</string>
+    <string name="settings_music">Música</string>
     <string name="settings_haptics">Vibración</string>
     <string name="settings_overview">Vista plana</string>
     <string name="settings_free_rotation">Giro libre</string>
@@ -263,10 +265,11 @@
     <string name="place_error_locked">Esta casilla aún no está disponible</string>
     <string name="place_error_occupied">Esta casilla ya está ocupada</string>
     <string name="place_error_terrain">Solo en terreno libre</string>
-    <string name="hint_router_pick_up">Router sin cables · toca otra vez para devolverlo al almacén</string>
+    <string name="hint_node_pick_up">%1$s sin cables · toca otra vez para devolver al almacén</string>
     <string name="router_error_has_cables">El router aún tiene cables · quítalos antes de devolverlo al almacén</string>
     <string name="router_error_incident">Incidente en este router · devuélvelo cuando termine</string>
-    <string name="hint_router_picked_up">Router devuelto al almacén</string>
+    <string name="hint_node_picked_up">%1$s de vuelta en el almacén</string>
+    <string name="hint_speed_auto_slow">Dispositivo saturado – velocidad vuelta a 1×</string>
     <string name="server_tier">nivel %1$d</string>
     <string name="server_tier_data_center">centro de datos</string>
     <string name="hint_server_preview">%1$s → %2$s por %3$d · toca otra vez</string>
@@ -312,6 +315,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menú</string>
     <string name="a11y_pause">Detener el reloj</string>
+    <string name="a11y_speed">Velocidad doble</string>
     <string name="a11y_compass">Girar el mapa al norte</string>
     <string name="a11y_offscreen_overload">%1$s fuera de la vista %2$s se sobrecarga (%3$d en espera) – ir allí</string>
     <string name="a11y_offscreen_warning">%1$s fuera de la vista %2$s se está llenando (%3$d en espera) – ir allí</string>

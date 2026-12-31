@@ -111,12 +111,17 @@ class Tutorial private constructor(val world: World) {
 
     /**
      * Checks the current step's goal and, if it is reached, starts the next step. Returns true if the step changed.
+     * Also keeps the current step finishable (budget, router stock, blocking ports) so the tutorial can never softlock.
      * Call once per frame after the world advanced.
      */
     fun update(): Boolean {
-        if (finished || !goalReached()) return false
-        enter(TutorialStep.entries[step.ordinal + 1])
-        return true
+        if (finished) return false
+        if (goalReached()) {
+            enter(TutorialStep.entries[step.ordinal + 1])
+            return true
+        }
+        ensureFinishable(onEnter = false)
+        return false
     }
 
     /** Ends the tutorial early. */
@@ -127,7 +132,10 @@ class Tutorial private constructor(val world: World) {
 
     private fun goalReached(): Boolean = when (step) {
         TutorialStep.LAY_CABLE -> world.routeFor(pc, Service.MAIL) != null
-        TutorialStep.PLACE_ROUTER -> world.nodes.any { it.kind == NodeKind.ROUTER && world.ports(it) >= 2 }
+        TutorialStep.PLACE_ROUTER -> {
+            val routes = phones.map { world.routeFor(it, Service.CALL) }
+            routes.all { it != null } && (routes.any { r -> r!!.nodes.any { it.kind == NodeKind.ROUTER } } || hasWorkingCallRouter())
+        }
         TutorialStep.BANDWIDTH -> world.routeFor(tv!!, Service.STREAMING) != null
         TutorialStep.PING -> world.routeFor(pc, Service.GAMING) != null
         TutorialStep.OVERLOAD -> newPc!!.let { world.routeFor(it, Service.MAIL) != null && it.pending.size < World.Tuning.MAX_PENDING }
@@ -160,14 +168,15 @@ class Tutorial private constructor(val world: World) {
             }
             TutorialStep.LAY_CABLE, TutorialStep.DONE -> Unit
         }
+        ensureFinishable(onEnter = true)
     }
 
     /** What to highlight, given the cable technology the player has picked in the HUD. */
     fun focus(selected: CableType): TutorialFocus = when (step) {
         TutorialStep.LAY_CABLE -> TutorialFocus.Drag(pc, mailServer)
         TutorialStep.PLACE_ROUTER -> {
-            val routers = world.nodes.filter { it.kind == NodeKind.ROUTER }
-            if (routers.isEmpty()) TutorialFocus.RouterButton else TutorialFocus.Nodes(routers + phones + listOfNotNull(callServer))
+            val usable = world.nodes.filter(::isUsableCallRouter)
+            if (usable.isEmpty()) TutorialFocus.RouterButton else TutorialFocus.Nodes(usable + phones + listOfNotNull(callServer))
         }
         TutorialStep.BANDWIDTH -> {
             val tv = tv!!
@@ -179,10 +188,12 @@ class Tutorial private constructor(val world: World) {
         }
         TutorialStep.PING -> {
             val route = world.bestRoute(pc, Service.GAMING)
+            val upgradable = route != null && fiberPingOf(route) <= Service.GAMING.maxPingMs!!
+            val slowCables = if (upgradable) routeCables(route!!).filter { it.type < CableType.FIBER } else emptyList()
             when {
-                route == null -> TutorialFocus.Drag(pc, gameServer!!)
+                slowCables.isEmpty() -> TutorialFocus.Drag(pc, gameServer!!)
                 selected != CableType.FIBER -> TutorialFocus.CableButton(CableType.FIBER)
-                else -> TutorialFocus.Cables(route.nodes.zipWithNext { a, b -> world.cableBetween(a, b) }.filterNotNull().filter { it.type < CableType.FIBER })
+                else -> TutorialFocus.Cables(slowCables)
             }
         }
         TutorialStep.OVERLOAD -> TutorialFocus.Drag(newPc!!, mailServer)
@@ -212,8 +223,10 @@ class Tutorial private constructor(val world: World) {
     fun tooNarrow(): Boolean = step == TutorialStep.BANDWIDTH && world.routeProblem(tv!!, Service.STREAMING) == RouteProblem.TOO_NARROW
 
     /** Cables too narrow for streaming at the TV or the streaming server, the ones to upgrade in step 3. */
-    private fun narrowCables(): List<Cable> =
-        world.cables.filter { it.capacity < Service.STREAMING.bandwidth && (it.a === tv || it.b === tv || it.a === streamServer || it.b === streamServer) }
+    private fun narrowCables(): List<Cable> {
+        val near = world.cables.filter { it.capacity < Service.STREAMING.bandwidth && (it.a === tv || it.b === tv || it.a === streamServer || it.b === streamServer) }
+        return near.ifEmpty { world.cables.filter { it.capacity < Service.STREAMING.bandwidth } }
+    }
 
     /**
      * Round-trip ping of the PC's best route to the game server while it is too slow for gaming, in whole milliseconds;
@@ -223,6 +236,189 @@ class Tutorial private constructor(val world: World) {
         if (step != TutorialStep.PING || world.routeFor(pc, Service.GAMING) != null) return null
         return world.bestRoute(pc, Service.GAMING)?.pingMs?.toInt()
     }
+
+    /**
+     * Guarantees the current step can always be finished regardless of earlier wasted budget, wasted routers, or
+     * saturated device/server ports.
+     */
+    @OptIn(DebugApi::class)
+    private fun ensureFinishable(onEnter: Boolean) {
+        when (step) {
+            TutorialStep.LAY_CABLE -> if (world.routeFor(pc, Service.MAIL) == null) {
+                if (world.ports(pc) >= pc.maxPorts) freePort(pc)
+                if (world.ports(mailServer) >= mailServer.maxPorts) freePort(mailServer)
+            }
+            TutorialStep.PLACE_ROUTER -> {
+                val server = callServer!!
+                for (p in phones) {
+                    val r = world.routeFor(p, Service.CALL)
+                    if (world.ports(p) >= p.maxPorts && (r == null || r.nodes.none { it.kind == NodeKind.ROUTER })) freePort(p)
+                }
+                if (world.ports(server) >= server.maxPorts && world.nodes.none { isUsableCallRouter(it) && world.cableBetween(it, server) != null }) {
+                    freePort(server)
+                }
+                if (world.nodes.none(::isUsableCallRouter) && world.routersAvailable < 1) {
+                    world.grant(extraBudget = 0, extraRouters = 1)
+                }
+            }
+            TutorialStep.BANDWIDTH -> {
+                val client = tv!!
+                val server = streamServer!!
+                if (world.routeProblem(client, Service.STREAMING) == RouteProblem.NO_ROUTE) {
+                    if (world.ports(client) >= client.maxPorts) freePort(client)
+                    if (world.ports(server) >= server.maxPorts) freePort(server)
+                }
+            }
+            TutorialStep.PING -> {
+                val server = gameServer!!
+                val route = world.bestRoute(pc, Service.GAMING)
+                val canUpgradeRoute = route != null && fiberPingOf(route) <= Service.GAMING.maxPingMs!!
+                if (!canUpgradeRoute) {
+                    if (world.ports(pc) >= pc.maxPorts && (onEnter || !hasFastForwardingNeighbor(pc, server))) freePort(pc)
+                    if (world.ports(server) >= server.maxPorts) freePort(server)
+                }
+            }
+            TutorialStep.OVERLOAD -> {
+                val client = newPc!!
+                if (world.routeFor(client, Service.MAIL) == null) {
+                    if (world.ports(client) >= client.maxPorts) freePort(client)
+                    if (world.ports(mailServer) >= mailServer.maxPorts) freePort(mailServer)
+                }
+            }
+            TutorialStep.PORTS -> {
+                // The PCs' own ports stay as the player filled them: that they run out is what this step teaches.
+                val wayIn = world.nodes.any { it.kind == NodeKind.ROUTER && world.ports(it) < it.maxPorts && world.routeFor(it, Service.MAIL) != null }
+                if (!wayIn && world.ports(mailServer) >= mailServer.maxPorts && sharedRouter() == null) freePort(mailServer)
+                if (world.nodes.none(::isUsableOfficeRouter) && world.routersAvailable < 1) world.grant(extraBudget = 0, extraRouters = 1)
+            }
+            TutorialStep.DONE -> return
+        }
+        val need = neededBudget()
+        if (world.budget < need) world.grant(extraBudget = need - world.budget)
+    }
+
+    /** Minimum budget guaranteed to exist so the player can finish the current step. */
+    private fun neededBudget(): Int = when (step) {
+        TutorialStep.LAY_CABLE -> maxOf(maxBendCost(pc, mailServer, CableType.ISDN) + 4, 12)
+        TutorialStep.PLACE_ROUTER -> {
+            val server = callServer!!
+            val routerNeed = world.nodes.filter(::isUsableCallRouter).minOfOrNull { r ->
+                (phones + server).filter { world.cableBetween(r, it) == null }.sumOf { maxBendCost(r, it, CableType.ISDN) }
+            } ?: 0
+            maxOf(24, routerNeed + 4)
+        }
+        TutorialStep.BANDWIDTH -> {
+            val direct = maxBendCost(tv!!, streamServer!!, CableType.DSL)
+            val upgrade = narrowCables().sumOf { maxOf(0, world.cableCost(it.layout, CableType.DSL) - it.cost) }
+            maxOf(direct + 10, upgrade + 6, 16)
+        }
+        TutorialStep.PING -> {
+            val direct = maxBendCost(pc, gameServer!!, CableType.FIBER)
+            val upgrade = world.bestRoute(pc, Service.GAMING)?.let(::routeCables)
+                ?.filter { it.type < CableType.FIBER }
+                ?.sumOf { maxOf(0, world.cableCost(it.layout, CableType.FIBER) - it.cost) } ?: 0
+            maxOf(direct, upgrade) + 10
+        }
+        TutorialStep.OVERLOAD -> maxOf(maxBendCost(newPc!!, mailServer, CableType.FIBER) + 12, 24)
+        TutorialStep.PORTS -> {
+            // Enough for whichever router the player picks. Without a usable one: a new one near the PCs needs less cable than each PC's own line to the server.
+            val need = world.nodes.filter(::isUsableOfficeRouter).maxOfOrNull { r -> missingOfficeCables(r).sumOf { maxBendCost(r, it, CableType.FIBER) } }
+            (need ?: officePcs.sumOf { maxBendCost(it, mailServer, CableType.FIBER) }) + 12
+        }
+        TutorialStep.DONE -> 0
+    }
+
+    /** Higher cable cost of the two L-bends between [a] and [b], so either drag path is affordable. */
+    private fun maxBendCost(a: Node, b: Node, type: CableType): Int = maxOf(
+        world.cableCost(a, b, type, Bend.HORIZONTAL_FIRST),
+        world.cableCost(a, b, type, Bend.VERTICAL_FIRST),
+    )
+
+    /** True if [r] is a router with enough ports and short enough ISDN distance to serve both phones for calls. */
+    private fun isUsableCallRouter(r: Node): Boolean {
+        if (r.kind != NodeKind.ROUTER) return false
+        val server = callServer ?: return false
+        val limit = Service.CALL.maxPingMs!!
+        val neededPorts = (phones + server).count { world.cableBetween(r, it) == null }
+        if (r.maxPorts - world.ports(r) < neededPorts) return false
+        val serverDist = world.cableBetween(r, server)?.length ?: world.planLayout(r, server).length
+        return phones.all { p ->
+            val phoneDist = world.cableBetween(p, r)?.length ?: world.planLayout(p, r).length
+            2f * ((phoneDist + serverDist) * CableType.ISDN.msPerCell + World.Tuning.ROUTER_MS) <= limit
+        }
+    }
+
+    /** What router [r] still has to be cabled to so that both PCs of step 6 reach the mail server over it. */
+    private fun missingOfficeCables(r: Node): List<Node> {
+        val pcs = officePcs.filter { world.cableBetween(it, r) == null }
+        return if (world.routeFor(r, Service.MAIL) != null) pcs else pcs + mailServer
+    }
+
+    /** True if [r] is a router with ports left for everything step 6 needs of it. */
+    private fun isUsableOfficeRouter(r: Node): Boolean =
+        r.kind == NodeKind.ROUTER && r.maxPorts - world.ports(r) >= missingOfficeCables(r).size
+
+    /** True if a router already links at least one phone to [callServer] within the call ping limit. */
+    private fun hasWorkingCallRouter(): Boolean {
+        val server = callServer ?: return false
+        val limit = Service.CALL.maxPingMs!!
+        return world.nodes.any { r ->
+            if (r.kind != NodeKind.ROUTER) return@any false
+            val toServer = world.cableBetween(r, server) ?: return@any false
+            phones.any { p ->
+                val toPhone = world.cableBetween(p, r) ?: return@any false
+                2f * (toPhone.latencyMs + toServer.latencyMs + World.Tuning.ROUTER_MS) <= limit
+            }
+        }
+    }
+
+    /** Round-trip ping [route] would have if every cable on it were upgraded to fiber. */
+    private fun fiberPingOf(route: Route): Float {
+        val cables = routeCables(route)
+        val hops = (route.nodes.size - 2).coerceAtLeast(0)
+        return 2f * (cables.sumOf { (it.length * CableType.FIBER.msPerCell).toDouble() }.toFloat() + hops * World.Tuning.ROUTER_MS)
+    }
+
+    /** True if [client] is already cabled to a forwarding node with a free port that can reach [server] on fiber within gaming ping. */
+    private fun hasFastForwardingNeighbor(client: Node, server: Node): Boolean {
+        val limit = Service.GAMING.maxPingMs!!
+        return world.cables.any { c ->
+            if (!c.connects(client)) return@any false
+            val nb = c.other(client)
+            if (nb.kind == NodeKind.SERVER || world.ports(nb) >= nb.maxPorts) return@any false
+            val rest = world.planLayout(nb, server).length
+            2f * ((c.length + rest) * CableType.FIBER.msPerCell + World.Tuning.ROUTER_MS) <= limit
+        }
+    }
+
+    /** Removes the least-essential cable at [node] so it has a free port (and refunds its cost). */
+    private fun freePort(node: Node) {
+        val attached = world.cables.filter { it.connects(node) }
+        if (attached.isEmpty()) return
+        val working = HashSet<Cable>()
+        world.routeFor(pc, Service.MAIL)?.let { working += routeCables(it) }
+        for (p in phones) world.routeFor(p, Service.CALL)?.let { working += routeCables(it) }
+        tv?.let { world.routeFor(it, Service.STREAMING)?.let { r -> working += routeCables(r) } }
+        if (gameServer != null) world.routeFor(pc, Service.GAMING)?.let { working += routeCables(it) }
+        val slowCalls = HashSet<Cable>()
+        if (step == TutorialStep.PLACE_ROUTER) {
+            for (p in phones) {
+                if (world.routeProblem(p, Service.CALL) == RouteProblem.PING_TOO_HIGH) {
+                    world.bestRoute(p, Service.CALL)?.let { slowCalls += routeCables(it) }
+                }
+            }
+        }
+        val victim = attached.minWith(
+            compareBy<Cable>(
+                { if (it in working) 2 else if (it in slowCalls) 1 else 0 },
+                { -it.length },
+            ),
+        )
+        world.removeCable(victim)
+    }
+
+    private fun routeCables(route: Route): List<Cable> =
+        route.nodes.zipWithNext { a, b -> world.cableBetween(a, b) }.filterNotNull()
 
     /** Places a node near ([dx], [dy]) counted from the top-left cell of the playable block. */
     private fun addClient(device: Device, dx: Int, dy: Int): Node = spot(dx, dy).let { world.addClient(device, it.x, it.y) }

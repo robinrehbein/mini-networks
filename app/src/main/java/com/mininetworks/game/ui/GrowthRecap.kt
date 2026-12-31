@@ -230,7 +230,7 @@ class GrowthRecap(private val density: Float, private val dateOf: (GrowthRecorde
         val w = label.measureText(text) + 14 * density
         r.set(out.left + 6 * density, out.top + 6 * density, out.left + 6 * density + w, out.top + 26 * density)
         canvas.drawRoundRect(r, 8 * density, 8 * density, pill)
-        canvas.drawText(text, r.left + 6 * density, r.centerY() + label.textSize * 0.36f, label)
+        canvas.drawText(text, r.left + 6 * density, TextCenter.baseline(r, label), label)
         val done = if (frames.size <= 1) 1f else k / (frames.size - 1f)
         canvas.drawRect(out.left, out.bottom - 4 * density, out.left + out.width() * done, out.bottom, progress)
     }

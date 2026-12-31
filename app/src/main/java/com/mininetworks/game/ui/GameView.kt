@@ -24,6 +24,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowInsets
 import com.mininetworks.game.R
+import com.mininetworks.game.audio.MusicPlayer
 import com.mininetworks.game.audio.Sound
 import com.mininetworks.game.audio.SoundPlayer
 import com.mininetworks.game.data.GameSettings
@@ -279,6 +280,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private var dailyExpiredHinted = false
     private var settings = GameSettings()
     private val sounds = SoundPlayer(context)
+    private val music = MusicPlayer(context)
     private val soundCues = SoundCues()
     private var hasSave = false
     /** True once [ensureLoaded] read the settings and looked for a save. */
@@ -444,6 +446,10 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private var selectionUntil = 0f
     /** True while the player stopped the clock with the pause button; the map stays interactive. */
     private var userPaused = false
+    /** True while the game runs at [FAST_SPEED]× speed (never in the tutorial); an overload ends it. */
+    private var fastForward = false
+    /** Set once this game explained that an overload ended the double speed. */
+    private var slowdownHintShown = false
     /** Running time spent waiting for [pendingAd]'s result since it was asked for or the activity last resumed. */
     private var pendingAdSeconds = 0f
     /** Set once this game pointed out a server that cannot keep up. */
@@ -564,6 +570,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private val rewardDialog = RewardDialog(context)
     /** The network's growth during the running game, replayed as a time-lapse on the game-over card (B3). */
     private val growth = GrowthRecorder()
+    /** The week the running game was last saved for (or started in), see [tick]. */
+    private var autosavedWeek = 0
     private val recap by lazy { GrowthRecap(density) { f -> context.getString(R.string.hud_date, f.year, f.week) } }
     /** [animTime] when the game-over card appeared; the time-lapse runs from there. */
     private var gameOverAt = 0f
@@ -825,6 +833,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         // Coming back from a full-screen ad: its result normally arrives right away; the timeout counts from here.
         pendingAdSeconds = 0f
         sounds.open()
+        music.open()
         running = true
         loop = thread(name = "GameLoop") { runLoop() }
     }
@@ -844,6 +853,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             loop = null
         }
         sounds.close()
+        music.close()
         // Safe: the game thread has ended.
         if (failFocusUntil != null) showGameOverCard(askReview = false)
         // A gesture that started before the pause never gets its release; drop it with everything it armed.
@@ -979,11 +989,18 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         checkHold()
         checkPendingAd(frameSeconds)
         if (screen == Screen.PLAYING) {
-            if (userPaused) clock.reset() else clock.advance(frameSeconds) { world.update(it) }
+            if (userPaused) world.passPause(animStep)
+            val speed = if (fastForward && tutorial == null) FAST_SPEED else 1
+            if (userPaused) clock.reset() else clock.advance(frameSeconds, speed = speed) { world.update(it) }
             tutorial?.update()
             if (tutorial == null && gameInProgress) {
                 growth.sample(world)
                 track()
+                // Once per week, after the reward is picked: a crash or a flat battery never calls onPause.
+                if (world.week != autosavedWeek && world.rewardOffer == null) {
+                    autosavedWeek = world.week
+                    autosave()
+                }
             }
             world.rewardOffer?.let {
                 if (tutorial == null && it.week != celebratedWeek) {
@@ -994,6 +1011,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             val now = (animTime * 1000).toLong()
             for (cue in soundCues.poll(world)) {
                 sounds.play(cue, now)
+                if (cue == SoundCue.OverloadStarted || cue == SoundCue.OverloadHalf || cue == SoundCue.OverloadCritical) endFastForward()
                 val pulse = when (cue) {
                     SoundCue.OverloadCritical -> HapticFeedbackConstants.LONG_PRESS
                     SoundCue.GameOver -> Haptics.ALARM
@@ -1009,6 +1027,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             }
         } else {
             clock.reset()
+            if (screen in MENU_SCREENS && !gameInProgress) {
+                world.updateAmbient(animStep)
+            }
         }
         checkGameOver()
         failFocusUntil?.let { if (animTime >= it) showGameOverCard() }
@@ -1032,6 +1053,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             else hintQueue.removeFirstOrNull()?.let { showHint(it, LONG_HINT_SECONDS) }
         }
         toast.update(animTime)
+        val overload = if (screen == Screen.PLAYING) world.nodes.maxOfOrNull { if (it.kind == NodeKind.CLIENT) it.overload else 0f } ?: 0f else 0f
+        music.update(animStep, overload, quiet = screen != Screen.PLAYING)
         renderer.stepCamera(animStep, world)
     }
 
@@ -1418,6 +1441,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             world = snapshotWorld
             tutorial = null
             gameInProgress = screen == Screen.PLAYING
+            autosavedWeek = world.week
+            fastForward = false
+            slowdownHintShown = false
             hintedNews = world.lastNews
             // Another game: an error of the one before neither holds back nor waits for its hints.
             clearHints()
@@ -1448,6 +1474,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         check(loop == null) { "game loop is running" }
         tick(frameSeconds)
     }
+
+    /** True while the game runs at double speed, for tests. */
+    internal val doubleSpeed: Boolean get() = fastForward
 
     /** The active style, for tests. */
     internal val activeRenderer: Renderer get() = renderer
@@ -1485,6 +1514,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     /** Screen rectangle of an enabled menu entry in the last drawn frame, for tests. */
     internal fun menuTarget(action: MenuAction): RectF? = menuPanel.targetOf(action)
 
+    /** Label of a menu entry in the last drawn frame, for tests. */
+    internal fun menuLabel(action: MenuAction): String? = menuPanel.labelOf(action)
+
     /** Screen rectangle of the extra-router pill on the week reward screen in the last drawn frame, for tests. */
     internal fun bonusTarget(): RectF? = if (world.rewardOffer != null) rewardDialog.bonusTarget() else null
 
@@ -1516,6 +1548,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
 
     /** The volume of each of [playedSounds], for tests. */
     internal val playedVolumes: List<Float> get() = sounds.volumes
+    /** Whether background music is enabled in settings, for tests. */
+    internal val musicEnabled: Boolean get() = music.enabled
 
     /** The accent line of the menu card on top (a new best, the daily streak), or null, for tests. */
     internal val menuHighlight: String? get() = menuPage()?.highlight
@@ -2150,7 +2184,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         if (right <= left || bottom <= top) return hudBottomReserve
         val m = HudTop(right - left)
         val bh = buttonHeight
-        val bar = layoutToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
+        val bar = placeToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
         val trayTop = minOf(bar.trayTop, bar.raised?.top ?: Float.MAX_VALUE)
         return maxOf(hudBottomReserve, surfaceHeight - safeInsets.bottom - trayTop + 4 * density)
     }
@@ -2279,7 +2313,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         var banner = if (userPaused && world.rewardOffer == null) placeBanner() else null
 
         val bh = buttonHeight
-        val bar = layoutToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
+        val bar = placeToolbar(left, right, bottom - bh, tall = bottom - top - maxOf(m.leftBottom, m.countersBottom) >= 6 * bh)
         toolbarTop = bar.trayTop
         toolbarRaised = bar.raised
         chipBadges = bar.chip.price == ChipPrice.BADGE
@@ -2556,13 +2590,15 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
      * The network tiles keep their names in the chips' type if they fit, a step smaller otherwise, and only show icon,
      * dots and stock as a last resort. Every tile and chip is at least [buttonHeight] tall and wide (48 dp).
      */
-    private fun layoutToolbar(left: Float, right: Float, y: Float, tall: Boolean): Toolbar {
+    private fun layoutToolbar(left: Float, right: Float, y: Float, tall: Boolean, withSpeed: Boolean): Toolbar {
         val bh = buttonHeight
         val gap = TOOL_GAP_DP * density
         val menu = RectF(right - bh, y, right, y + bh)
         val pause = RectF(menu.left - gap - bh, y, menu.left - gap, y + bh)
-        val help = RectF(pause.left - gap - bh, y, pause.left - gap, y + bh)
-        val controls = listOf("menu" to menu, "pause" to pause, "help" to help)
+        val speed = if (withSpeed) RectF(pause.left - gap - bh, y, pause.left - gap, y + bh) else null
+        val beforeHelp = speed ?: pause
+        val help = RectF(beforeHelp.left - gap - bh, y, beforeHelp.left - gap, y + bh)
+        val controls = listOfNotNull("menu" to menu, "pause" to pause, speed?.let { "speed" to it }, "help" to help)
         val controlsEdge = help.left - gap
         val tools = networkTools()
         val groupGap = GROUP_GAP_DP * density
@@ -2579,7 +2615,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             minOf(captions.minOfOrNull { it.baseline - captionText.textSize } ?: Float.MAX_VALUE, rowTops.min()) - TRAY_PAD_DP * density
         /**
          * With the cables on a row of their own above: the network tiles' paint (null: icon, dots and stock only) and
-         * the controls. Where the tiles do not fit beside all three controls (a narrow portrait phone with radios in
+         * the controls. Where the tiles do not fit beside all controls (a narrow portrait phone with radios in
          * stock), the "?" moves up to the right end of the cable row if that has room, else onto a row of its own
          * above that end (the tray grows to hold it), so nothing overlaps.
          */
@@ -2596,9 +2632,9 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             val rowFree = (chips.lastOrNull()?.second?.right ?: left) + pastRight + gap <= right - bh
             val upTop = if (rowFree) cableTop else cableTop - maxOf(gap, overTop + BADGE_CLEAR_DP * density) - bh
             val up = RectF(right - bh, upTop, right, upTop + bh)
-            val twoEdge = pause.left - gap
+            val twoEdge = beforeHelp.left - gap
             val paint = paints.firstOrNull { left + tilesWidth(tools, it) <= twoEdge }
-            return paint to listOf("menu" to menu, "pause" to pause, "help" to up)
+            return paint to listOfNotNull("menu" to menu, "pause" to pause, speed?.let { "speed" to it }, "help" to up)
         }
         /** The top of the "?" where [stackedControls] lifted it above the cable row, for the tray. */
         fun helpTop(ctrls: List<Pair<String, RectF>>) = ctrls.first { it.first == "help" }.second.top
@@ -2656,6 +2692,22 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     }
 
     /**
+     * The toolbar with the speed button (not in the tutorial, whose calendar stands still). Where one more button would
+     * cost the map room or the labels their size, it takes the place of the "?": the pause menu has the legend too.
+     */
+    private fun placeToolbar(left: Float, right: Float, y: Float, tall: Boolean): Toolbar {
+        val plain = layoutToolbar(left, right, y, tall, withSpeed = false)
+        if (tutorial != null) return plain
+        val full = layoutToolbar(left, right, y, tall, withSpeed = true)
+        val roomy = full.trayTop >= plain.trayTop - 0.5f && (full.raised == null) == (plain.raised == null) &&
+            full.chip.paint === plain.chip.paint && full.chip.price == plain.chip.price && full.tilePaint === plain.tilePaint && full.captions.size == plain.captions.size &&
+            full.controls.none { (_, c) -> full.tiles.any { RectF.intersects(it.second, c) } || full.chips.any { RectF.intersects(it.second, c) } }
+        if (roomy) return full
+        val controls = plain.controls.map { (id, r) -> (if (id == "help") "speed" else id) to r }
+        return Toolbar(plain.chips, plain.chip, plain.tiles, plain.tilePaint, controls, plain.captions, plain.divider, plain.trayTop, plain.raised)
+    }
+
+    /**
      * The frosted tray under the toolbar with a hairline along its top edge, and its raised part (rounded at the top
      * left) on top of it, meeting it edge to edge so the translucent fill never doubles.
      */
@@ -2684,7 +2736,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     /** Draws [bar] and registers its buttons for touches and TalkBack. */
     private fun drawToolbar(canvas: Canvas, bar: Toolbar) {
         for ((id, r) in bar.controls) {
-            drawIconButton(canvas, r, id, active = id == "pause" && userPaused)
+            val on = (id == "pause" && userPaused) || (id == "speed" && fastForward)
+            drawIconButton(canvas, r, id, active = on)
             buttons += Button(id, r)
             hudNodes += UiNode(
                 "hud:$id", RectF(r),
@@ -2692,10 +2745,11 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                     when (id) {
                         "menu" -> R.string.a11y_menu
                         "help" -> R.string.menu_legend
+                        "speed" -> R.string.a11y_speed
                         else -> R.string.a11y_pause
                     },
                 ),
-                if (id == "pause") UiNode.Kind.TOGGLE else UiNode.Kind.BUTTON, checked = id == "pause" && userPaused,
+                if (id == "pause" || id == "speed") UiNode.Kind.TOGGLE else UiNode.Kind.BUTTON, checked = on,
             )
         }
         for (c in bar.captions) {
@@ -2981,6 +3035,12 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                 helpGlyph.color = iconInk.color
                 helpGlyph.textSize = h * 0.5f
                 canvas.drawText("?", cx, cy - (helpGlyph.ascent() + helpGlyph.descent()) / 2f, helpGlyph)
+            }
+            // One chevron at normal speed, two while it is doubled.
+            id == "speed" -> for (dx in if (active) SPEED_CHEVRONS_ON else SPEED_CHEVRONS_OFF) {
+                val x = cx + dx * u
+                canvas.drawLine(x - u * 0.4f, cy - u, x + u * 0.4f, cy, iconInk)
+                canvas.drawLine(x + u * 0.4f, cy, x - u * 0.4f, cy + u, iconInk)
             }
             active -> {
                 selectionPath.reset()
@@ -3533,8 +3593,12 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                 } else if (from != null && isTap) {
                     when (from.kind) {
                         NodeKind.SERVER -> serverTap(from)
-                        NodeKind.ACCESS_POINT -> if (e.time - downTime >= LONG_PRESS_MS) upgradeTo5Ghz(from) else cycleChannel(from)
-                        NodeKind.ROUTER -> routerTap(from)
+                        NodeKind.ACCESS_POINT -> when {
+                            e.time - downTime >= LONG_PRESS_MS -> upgradeTo5Ghz(from)
+                            world.pickUpError(from) == null -> pickUpTap(from)
+                            else -> cycleChannel(from)
+                        }
+                        NodeKind.ROUTER -> pickUpTap(from)
                         NodeKind.CLIENT -> explainClient(from)
                         NodeKind.CELL_TOWER -> cellTap(from)
                     }
@@ -3919,26 +3983,26 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
      * A router without cables goes back into stock on a second tap. One with cables (or an incident) is only selected
      * by the first tap, which may be a look and so leaves other hints alone; the second tap is refused with the reason.
      */
-    private fun routerTap(router: Node) {
-        world.pickUpError(router)?.let { error ->
+    private fun pickUpTap(node: Node) {
+        world.pickUpError(node)?.let { error ->
             val text = texts.pickUpError(error) ?: return
-            if (selection !== router) {
-                select(router)
+            if (selection !== node) {
+                select(node)
             } else {
                 selection = null
-                refuse(text, subject = router)
+                refuse(text, subject = node)
             }
             return
         }
-        if (selection !== router) {
-            select(router)
-            showHint(context.getString(R.string.hint_router_pick_up), SELECT_SECONDS, router, direct = true)
+        if (selection !== node) {
+            select(node)
+            showHint(context.getString(R.string.hint_node_pick_up, texts.node(node)), SELECT_SECONDS, node, direct = true)
             return
         }
         selection = null
-        if (world.pickUp(router)) {
+        if (world.pickUp(node)) {
             haptic(HapticFeedbackConstants.CLOCK_TICK)
-            showHint(context.getString(R.string.hint_router_picked_up), subject = router)
+            showHint(context.getString(R.string.hint_node_picked_up, texts.node(node)), subject = node)
         }
     }
 
@@ -4288,6 +4352,15 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         haptic(Haptics.ERROR)
     }
 
+    /** A device started to overload: back to normal speed, so the player has time to react; says why once a game. */
+    private fun endFastForward() {
+        if (!fastForward) return
+        fastForward = false
+        if (slowdownHintShown) return
+        slowdownHintShown = true
+        showHint(context.getString(R.string.hint_speed_auto_slow), LONG_HINT_SECONDS)
+    }
+
     private fun onButton(id: String) {
         click()
         when {
@@ -4298,6 +4371,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                 // Found the pause: the tip about it has nothing more to say (where tips run at all).
                 if (userPaused && tutorial == null && world.daily == null && Coaching.PAUSE.appliesTo(world)) learned(Coaching.PAUSE)
             }
+            id == "speed" -> if (tutorial == null) fastForward = !fastForward
             id == "compass" -> renderer.camera.rotateTo(0f).also { viewTouchedAt = animTime }
             // Rotate and tilt buttons: animated steps around the centre of the view (stepping the camera renews the
             // limits and, while tilting, keeps the area framed).
@@ -4344,11 +4418,13 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         Screen.MAIN_MENU -> MenuPage(
             title = context.getString(R.string.app_name),
             lines = listOf(context.getString(R.string.menu_tagline)),
-            items = listOf(
+            // With a game to continue, that is the big first button, and "play" says that it starts a new one.
+            items = (if (gameInProgress || hasSave) listOf(
+                MenuItem.Button(MenuAction.CONTINUE, context.getString(R.string.menu_continue), primary = true),
+                MenuItem.Button(MenuAction.PLAY, context.getString(R.string.menu_new_game)),
+            ) else listOf(
                 MenuItem.Button(MenuAction.PLAY, context.getString(R.string.menu_play), primary = true),
-            ) + listOfNotNull(
-                // Only offered when there is something to continue: a greyed-out pill looked broken (judge panel).
-                if (gameInProgress || hasSave) MenuItem.Button(MenuAction.CONTINUE, context.getString(R.string.menu_continue)) else null,
+            )) + listOfNotNull(
                 MenuItem.Button(MenuAction.DAILY, context.getString(R.string.menu_daily)),
                 MenuItem.Button(MenuAction.ACHIEVEMENTS, context.getString(R.string.menu_achievements)),
                 if (gameServices.available) MenuItem.Button(MenuAction.LEADERBOARDS, context.getString(R.string.menu_leaderboards)) else null,
@@ -4381,6 +4457,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
             title = context.getString(R.string.menu_settings),
             items = listOf(
                 MenuItem.Toggle(MenuAction.TOGGLE_SOUND, context.getString(R.string.settings_sound), settings.sound),
+                MenuItem.Toggle(MenuAction.TOGGLE_MUSIC, context.getString(R.string.settings_music), settings.music),
                 MenuItem.Toggle(MenuAction.TOGGLE_HAPTICS, context.getString(R.string.settings_haptics), settings.haptics),
                 MenuItem.Button(MenuAction.APPEARANCE, context.getString(R.string.settings_appearance)),
                 MenuItem.Button(MenuAction.TUTORIAL, context.getString(R.string.settings_tutorial)),
@@ -4418,6 +4495,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                 lossReason(),
                 when {
                     newBest -> null
+                    // No line "best: 0" before there is one.
+                    !world.assisted && world.daily == null && highscores.best(world.scenario.id) == 0 -> null
                     world.assisted && world.daily == null -> context.getString(R.string.game_over_assisted, highscores.best(world.scenario.id))
                     world.daily != null -> context.getString(R.string.game_over_daily_best, progressStore.dailyBest(world.daily!!.day))
                     else -> context.getString(R.string.game_over_best, highscores.best(world.scenario.id))
@@ -4559,6 +4638,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
                 if (!gameInProgress) showWorld(DemoCity.build())
             }
             MenuAction.TOGGLE_SOUND -> updateSettings(settings.copy(sound = !settings.sound))
+            MenuAction.TOGGLE_MUSIC -> updateSettings(settings.copy(music = !settings.music))
             MenuAction.TOGGLE_HAPTICS -> updateSettings(settings.copy(haptics = !settings.haptics))
             MenuAction.TOGGLE_OVERVIEW -> updateSettings(settings.copy(overviewMode = !settings.overviewMode))
             MenuAction.TOGGLE_FREE_ROTATION -> updateSettings(settings.copy(freeRotation = !settings.freeRotation))
@@ -5154,6 +5234,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         growth.clear()
         celebrateAt = null
         celebratedWeek = w.rewardOffer?.week ?: -1
+        autosavedWeek = w.week
         tutorial = withTutorial
         tutorialGesture = false
         tutorialPressed = null
@@ -5161,6 +5242,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         gameInProgress = false
         selection = null
         userPaused = false
+        fastForward = false
+        slowdownHintShown = false
         busyHintShown = false
         portsTipShown = false
         routerPulseAt = Float.NEGATIVE_INFINITY
@@ -5206,6 +5289,8 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         placing = null
         selection = null
         userPaused = false
+        fastForward = false
+        slowdownHintShown = false
         // The game is over: pending hints (e.g. what the week's news need) would only peek out under the result card.
         clearHints()
         hintQueue.clear()
@@ -5262,6 +5347,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
     private fun applySettings(s: GameSettings) {
         settings = s
         sounds.enabled = s.sound
+        music.enabled = s.music
         ServiceColors.colorblind = s.colorblind
         // Cosmetics (docs/TOP100.md C5): only what an achievement unlocked; anything else falls back to the default.
         val unlocked = tracker.unlocked
@@ -5407,6 +5493,10 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback 
         const val TRAIL_SPACING = 0.2f
         const val MAX_TRAIL = 256
         const val HINT_SECONDS = 2.5f
+        /** How much faster the game runs with the speed button on. */
+        const val FAST_SPEED = 2
+        private val SPEED_CHEVRONS_ON = floatArrayOf(-0.6f, 0.6f)
+        private val SPEED_CHEVRONS_OFF = floatArrayOf(0f)
         /** An error hint stays at least this long: why an action was refused is worth reading. */
         const val ERROR_HINT_SECONDS = 4.5f
         /**

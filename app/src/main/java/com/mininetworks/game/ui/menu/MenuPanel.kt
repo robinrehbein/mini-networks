@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import com.mininetworks.game.render.ViewInsets
 import com.mininetworks.game.render.fill
 import com.mininetworks.game.render.shade
+import com.mininetworks.game.ui.TextCenter
 import com.mininetworks.game.ui.TextScale
 import com.mininetworks.game.ui.UiNode
 import com.mininetworks.game.ui.TextWrap
@@ -16,7 +17,7 @@ import kotlin.math.abs
 /** What a menu entry does when tapped. */
 enum class MenuAction {
     PLAY, CONTINUE, SETTINGS, RESUME, RESTART, MAIN_MENU, BACK, PLAY_AGAIN, TUTORIAL,
-    TOGGLE_SOUND, TOGGLE_HAPTICS, TOGGLE_OVERVIEW, TOGGLE_COLORBLIND,
+    TOGGLE_SOUND, TOGGLE_MUSIC, TOGGLE_HAPTICS, TOGGLE_OVERVIEW, TOGGLE_COLORBLIND,
     /** Settings: two-finger rotation stays at any angle instead of snapping to right angles. */
     TOGGLE_FREE_ROTATION,
     /** Game over: go on once (after a rewarded video unless ads are removed). */
@@ -123,6 +124,9 @@ class MenuPanel(context: Context) {
     /** The enabled item under ([x], [y]), or null. */
     fun hit(x: Float, y: Float): MenuAction? = targets.firstOrNull { it.first.contains(x, y) }?.second
 
+    /** The full label of the entry for [action] in the last drawn frame, or null, for tests. */
+    internal fun labelOf(action: MenuAction): String? = drawnNodes.firstOrNull { it.key == "menu:${action.name}" }?.text
+
     /** Where the enabled entry for [action] was drawn, or null. */
     fun targetOf(action: MenuAction): RectF? = targets.firstOrNull { it.second == action }?.first
 
@@ -184,8 +188,8 @@ class MenuPanel(context: Context) {
          * primary entry of a split card's text pane (game over: "again" above "share" and "main menu").
          */
         val spanFirst = (page.hero || split) && cols > 1 && (grid.firstOrNull() as? MenuItem.Button)?.primary == true
-        /** A compact main menu shares Play's row with "continue" (Play keeps the larger part). */
-        val pairFirst = compact && spanFirst && grid.getOrNull(1)?.action == MenuAction.CONTINUE
+        /** A compact main menu shares the row of "continue" with "new game" ("continue" keeps the larger part). */
+        val pairFirst = compact && spanFirst && grid.firstOrNull()?.action == MenuAction.CONTINUE && grid.getOrNull(1)?.action == MenuAction.PLAY
         val colW = (inner - (cols - 1) * gap) / cols
         /**
          * Row and column of each grid entry, and whether it spans the row. In a split pane an entry whose label would
@@ -468,7 +472,7 @@ class MenuPanel(context: Context) {
                 star(canvas, cx + side * (half - hs * 0.8f), midY, hs * 0.42f)
             }
             text.color = 0xFF4A2F00.toInt()
-            canvas.drawText(shown, cx, midY + hs * 0.36f, text)
+            canvas.drawText(shown, cx, TextCenter.baseline(midY, text), text)
             drawnNodes += UiNode("menu:highlight", textBounds(cx, y, inner, l.highlightH), it, UiNode.Kind.TEXT)
             y += l.highlightH
         }
@@ -500,7 +504,7 @@ class MenuPanel(context: Context) {
             text.color = 0xFFFFFFFF.toInt()
             val size = text.textSize
             text.textSize = iconR * 1.5f
-            canvas.drawText("!", ix, iy + text.textSize * 0.36f, text)
+            canvas.drawText("!", ix, TextCenter.baseline(iy, text), text)
             text.textSize = size
             text.color = bang
         }
@@ -665,33 +669,39 @@ class MenuPanel(context: Context) {
             b.primary -> 0xFFFFFFFF.toInt()
             else -> ink
         }
-        // Play, the daily challenge and the achievements carry a small icon before the label (judge panel: the menu
-        // read as generic pills); it gives way first when the label needs the room.
-        val glyph = b.action in ICON_ACTIONS && b.enabled
+        // Play, the daily challenge, the achievements and settings carry a small icon before the label; it gives way
+        // only if the label would have to be cut or shrink below its readable minimum next to it.
+        val glyph = b.action in ICON_ACTIONS && (b.primary || b.action != MenuAction.PLAY) && b.enabled
         var iconSize = if (glyph) size * 0.85f else 0f
+        var iconPad = 16f * u
+        var iconGap = iconSize * 0.38f
         // Next to an icon the pill's side padding shrinks a little, so a landscape phone's narrow pills keep theirs.
-        var room = r.width() - (if (glyph) 16f else 24f) * u - (if (glyph) iconSize * 1.4f else 0f)
+        var room = r.width() - iconPad - (if (glyph) iconSize + iconGap else 0f)
         text.textSize = size
-        // The icon stays only while the label keeps at least 80 % of its size (and never gets cut) next to it.
-        val keep = maxOf(0.8f, maxOf(size * 0.62f, MIN_LABEL_SP * u) / size)
-        // A narrow pill (a landscape phone's row of three) tries a smaller icon before it gives the icon up.
-        if (glyph && text.measureText(b.label) * keep * 1.03f > room) {
-            iconSize = size * 0.62f
-            room = r.width() - 12f * u - iconSize * 1.4f
+        val minSize = maxOf(size * 0.62f, MIN_LABEL_SP * u)
+        // The icon stays while the label keeps at least 80 % of its size; narrow landscape pills try a smaller icon
+        // and tighter gap before letting the label shrink down to 68 % (still >= MIN_LABEL_SP) rather than dropping it.
+        val keepFull = maxOf(0.8f, minSize / size)
+        if (glyph && text.measureText(b.label) * keepFull * 1.03f > room) {
+            iconSize = size * 0.68f
+            iconPad = 12f * u
+            iconGap = iconSize * 0.32f
+            room = r.width() - iconPad - iconSize - iconGap
         }
-        if (glyph && text.measureText(b.label) * keep * 1.03f > room) { iconSize = 0f; room = r.width() - 24f * u }
-        var label = fitShrinking(b.label, room, size, maxOf(size * 0.62f, MIN_LABEL_SP * u))
+        val keepTight = maxOf(0.68f, minSize / size)
+        if (glyph && text.measureText(b.label) * keepTight * 1.03f > room) { iconSize = 0f; room = r.width() - 24f * u }
+        var label = fitShrinking(b.label, room, size, minSize)
         if (iconSize > 0f && label != b.label) {
             // Hinting made it a hair too wide next to the icon: the label gets the whole button instead.
             iconSize = 0f
-            label = fitShrinking(b.label, r.width() - 24f * u, size, maxOf(size * 0.62f, MIN_LABEL_SP * u))
+            label = fitShrinking(b.label, r.width() - 24f * u, size, minSize)
         }
-        val baseline = r.centerY() + sink + text.textSize * 0.35f
+        val baseline = TextCenter.baseline(r.centerY() + sink, text)
         if (iconSize > 0f) {
             val lw = text.measureText(label)
-            val start = r.centerX() - (lw + iconSize * 1.4f) / 2f
+            val start = r.centerX() - (lw + iconSize + iconGap) / 2f
             icon(canvas, b.action, start + iconSize / 2f, r.centerY() + sink, iconSize, text.color)
-            canvas.drawText(label, start + iconSize * 1.4f + lw / 2f, baseline, text)
+            canvas.drawText(label, start + iconSize + iconGap + lw / 2f, baseline, text)
         } else {
             canvas.drawText(label, r.centerX(), baseline, text)
         }
@@ -711,17 +721,35 @@ class MenuPanel(context: Context) {
                 fillP.color = ink; canvas.drawPath(cup, fillP)
             }
             MenuAction.DAILY -> {
-                // The streak flame: orange with a yellow core.
-                fun flame(k: Float, color: Int) {
-                    cup.reset()
-                    cup.moveTo(cx, cy - s * 1.0f * k)
-                    cup.cubicTo(cx + s * 0.8f * k, cy - s * 0.3f * k, cx + s * 0.75f * k, cy + s * 0.55f * k, cx, cy + s * 0.9f * k)
-                    cup.cubicTo(cx - s * 0.75f * k, cy + s * 0.55f * k, cx - s * 0.8f * k, cy - s * 0.3f * k, cx, cy - s * 1.0f * k)
-                    cup.close()
-                    fillP.color = color; canvas.drawPath(cup, fillP)
-                }
-                flame(1f, 0xFFE4572E.toInt())
-                canvas.save(); canvas.translate(0f, s * 0.3f); flame(0.55f, 0xFFFFC21A.toInt()); canvas.restore()
+                // A calendar icon matching the other menu button icons: crisp outline, warm header bar, two rings, grid dots.
+                val left = cx - s * 0.85f
+                val top = cy - s * 0.68f
+                val right = cx + s * 0.85f
+                val bottom = cy + s * 0.9f
+                val corner = s * 0.24f
+                val accentOrange = 0xFFE4572E.toInt()
+                // Header band across the top of the calendar body.
+                canvas.save()
+                canvas.clipRect(left, top, right, top + s * 0.56f)
+                fillP.color = accentOrange
+                canvas.drawRoundRect(left, top, right, bottom, corner, corner, fillP)
+                canvas.restore()
+                // Body outline.
+                lineStroke.color = ink
+                lineStroke.strokeWidth = s * 0.18f
+                lineStroke.strokeCap = Paint.Cap.ROUND
+                canvas.drawRoundRect(left, top, right, bottom, corner, corner, lineStroke)
+                // Binding rings at the top.
+                canvas.drawLine(cx - s * 0.4f, cy - s * 0.95f, cx - s * 0.4f, top + s * 0.16f, lineStroke)
+                canvas.drawLine(cx + s * 0.4f, cy - s * 0.95f, cx + s * 0.4f, top + s * 0.16f, lineStroke)
+                // Small day dots in the calendar body.
+                fillP.color = accentOrange
+                canvas.drawCircle(cx - s * 0.36f, cy + s * 0.22f, s * 0.13f, fillP)
+                fillP.color = ink
+                canvas.drawCircle(cx + s * 0.04f, cy + s * 0.22f, s * 0.13f, fillP)
+                canvas.drawCircle(cx + s * 0.42f, cy + s * 0.22f, s * 0.13f, fillP)
+                canvas.drawCircle(cx - s * 0.36f, cy + s * 0.56f, s * 0.13f, fillP)
+                canvas.drawCircle(cx + s * 0.04f, cy + s * 0.56f, s * 0.13f, fillP)
             }
             MenuAction.ACHIEVEMENTS -> trophy(canvas, cx, cy, size)
             MenuAction.SETTINGS -> {
@@ -746,7 +774,7 @@ class MenuPanel(context: Context) {
         text.typeface = Typeface.DEFAULT_BOLD
         text.color = if (down) ink else muted
         val label = fitShrinking(b.label, r.width() - 16f * u, size, maxOf(size * 0.75f, MIN_LABEL_SP * u))
-        val base = r.centerY() + text.textSize * 0.35f
+        val base = TextCenter.baseline(r, text)
         canvas.drawText(label, r.centerX(), base, text)
         val half = text.measureText(label) / 2f
         fillP.color = muted
@@ -772,7 +800,7 @@ class MenuPanel(context: Context) {
         canvas.drawRoundRect(rect, h / 2f, h / 2f, lineStroke)
         trophy(canvas, rect.left + h * 0.35f + icon / 2f, rect.centerY(), icon)
         text.color = 0xFF6B4A00.toInt()
-        canvas.drawText(shown, rect.left + h * 0.45f + icon + h * 0.12f, rect.centerY() + text.textSize * 0.35f, text)
+        canvas.drawText(shown, rect.left + h * 0.45f + icon + h * 0.12f, TextCenter.baseline(rect, text), text)
         drawnNodes += UiNode("menu:footer", RectF(rect), label, UiNode.Kind.TEXT, shortened = shown != label)
     }
 
@@ -819,7 +847,7 @@ class MenuPanel(context: Context) {
         // The label starts 16 dp in and keeps 8 dp from the switch.
         val room = tx - r.left - 24f * u
         val label = fitShrinking(t.label, room, size, maxOf(size * 0.7f, MIN_LABEL_SP * u))
-        canvas.drawText(label, r.left + 16f * u, r.centerY() + text.textSize * 0.35f, text)
+        canvas.drawText(label, r.left + 16f * u, TextCenter.baseline(r, text), text)
         return label != t.label
     }
 
@@ -894,7 +922,7 @@ class MenuPanel(context: Context) {
         /** The main menu card leaves the rest of the screen to the demo town. */
         const val HERO_MAX_WIDTH = 0.56f
         /** Entries with an icon before their label. */
-        val ICON_ACTIONS = setOf(MenuAction.PLAY, MenuAction.DAILY, MenuAction.ACHIEVEMENTS, MenuAction.SETTINGS)
+        val ICON_ACTIONS = setOf(MenuAction.PLAY, MenuAction.CONTINUE, MenuAction.DAILY, MenuAction.ACHIEVEMENTS, MenuAction.SETTINGS)
         const val ELLIPSIS = "…"
         /** Smallest text scale of a split card's text pane before the picture has given all the room it can. */
         const val SPLIT_MIN_SCALE = 0.86f

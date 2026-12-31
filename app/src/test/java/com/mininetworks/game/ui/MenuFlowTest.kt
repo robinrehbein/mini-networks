@@ -103,9 +103,22 @@ class MenuFlowTest {
         assertEquals(Screen.MAIN_MENU, view.currentScreen)
         assertNotNull(view.menuTarget(MenuAction.PLAY))
         assertNull("nothing to continue yet", view.menuTarget(MenuAction.CONTINUE))
-        val demo = view.currentWorld.snapshot()
+        val before = view.currentWorld
+        val timeBefore = before.time
+        val weekBefore = before.week
+        val deliveredBefore = before.delivered
+        val rewardBefore = before.rewardOffer
+        val progressBefore = before.packets.map { it.progress }
         play(view, 2f)
-        assertEquals("the demo town does not run", demo, view.currentWorld.snapshot())
+        assertTrue("the demo town packets move calmly", view.currentWorld.packets.isNotEmpty() && view.currentWorld.packets.map { it.progress } != progressBefore)
+        assertEquals("the demo town clock stands still", timeBefore, view.currentWorld.time, 0f)
+        assertEquals("the demo town week stands still", weekBefore, view.currentWorld.week)
+        assertEquals("the demo town never changes delivered stats", deliveredBefore, view.currentWorld.delivered)
+        assertFalse("the demo town never ends", view.currentWorld.gameOver)
+        assertEquals("the demo town never opens a reward", rewardBefore, view.currentWorld.rewardOffer)
+        assertTrue("the demo town never overloads", view.currentWorld.nodes.all { it.overload == 0f })
+        assertTrue("the demo town plays no sound", view.playedSounds.isEmpty())
+        assertFalse("the demo town never writes a save", saveExists())
     }
 
     /** The view controls stay hidden at the start of a game until the map is moved or zoomed. */
@@ -123,6 +136,22 @@ class MenuFlowTest {
         view.injectTouch(MotionEvent.ACTION_UP, 950f, 450f)
         draw(view)
         assertNotNull("shown once the map is zoomed", view.hudTarget("rotate:right"))
+    }
+
+    /** A flat battery or a crash never calls onPause: at most the running week may be lost, not the whole game. */
+    @Test
+    fun everyNewWeekIsSavedWithoutPausing() {
+        val view = newView()
+        pickScenery(view)
+        val world = view.currentWorld
+        play(view, 1f)
+        assertFalse("nothing is written in the first week", saveExists())
+        world.jumpToWeek(2)
+        while (world.rewardOffer == null) play(view, 1f)
+        world.chooseReward(0)
+        play(view, 0.1f)
+        assertTrue(saveExists())
+        assertEquals(world.week, SaveStore(app.filesDir).load()!!.week)
     }
 
     @Test
@@ -430,6 +459,34 @@ class MenuFlowTest {
     }
 
     @Test
+    fun musicAndSoundTogglesAreIndependentAndPersist() {
+        val view = newView()
+        assertTrue(view.musicEnabled)
+        assertTrue(SettingsStore(app).load().sound)
+        assertTrue(SettingsStore(app).load().music)
+
+        tap(view, MenuAction.SETTINGS)
+        tap(view, MenuAction.TOGGLE_MUSIC)
+        assertFalse(view.musicEnabled)
+        assertFalse(SettingsStore(app).load().music)
+        assertTrue("music off does not switch sound off", SettingsStore(app).load().sound)
+
+        tap(view, MenuAction.TOGGLE_SOUND)
+        assertFalse(SettingsStore(app).load().sound)
+        assertFalse(SettingsStore(app).load().music)
+
+        tap(view, MenuAction.TOGGLE_MUSIC)
+        assertTrue(view.musicEnabled)
+        assertTrue(SettingsStore(app).load().music)
+        assertFalse("music on does not switch sound on", SettingsStore(app).load().sound)
+
+        val restarted = newView()
+        assertTrue(restarted.musicEnabled)
+        assertTrue(SettingsStore(app).load().music)
+        assertFalse(SettingsStore(app).load().sound)
+    }
+
+    @Test
     fun backOnMainMenuExits() {
         val view = newView()
         var exited = false
@@ -613,5 +670,23 @@ class MenuFlowTest {
     private companion object {
         /** Long enough for an overload ring to close, even in the slower first weeks ([World.Tuning.EARLY_WEEKS]). */
         const val LOSE_SECONDS = World.Tuning.OVERLOAD_SECONDS * World.Tuning.EARLY_OVERLOAD_SLOWDOWN + 3f
+    }
+
+    /** Whoever comes back wants the running game: it is the big first button, and the other one says it starts anew. */
+    @Test
+    fun aSavedGameIsTheFirstButtonOfTheMainMenu() {
+        val view = newView()
+        draw(view)
+        assertEquals(app.getString(R.string.menu_play), view.menuLabel(MenuAction.PLAY))
+        pickScenery(view)
+        play(view, 5f)
+        view.pause()
+        val restarted = newView()
+        draw(restarted)
+        val go = restarted.menuTarget(MenuAction.CONTINUE)!!
+        val new = restarted.menuTarget(MenuAction.PLAY)!!
+        assertTrue("continue above new game", go.bottom <= new.top)
+        assertTrue("continue is never the smaller one", go.width() >= new.width())
+        assertEquals(app.getString(R.string.menu_new_game), restarted.menuLabel(MenuAction.PLAY))
     }
 }

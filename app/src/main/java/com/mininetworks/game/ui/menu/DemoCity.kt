@@ -39,6 +39,8 @@ object DemoCity {
             w.connect(client, server, type)
         }
         repeat(60 * 6) { w.update(1f / 60f) }
+        // Start serene with no lingering overload rings behind the main menu.
+        w.nodes.forEach { it.overload = 0f }
         return w
     }
 }

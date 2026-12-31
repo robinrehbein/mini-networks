@@ -17,10 +17,12 @@ import com.mininetworks.game.game.Device
 import com.mininetworks.game.game.Service
 import com.mininetworks.game.game.World
 import com.mininetworks.game.ui.menu.LegendPanel
+import com.mininetworks.game.ui.menu.MenuAction
 import com.mininetworks.game.ui.menu.Screen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -421,11 +423,12 @@ class CoachingTest {
     }
 
     /**
-     * A narrow portrait phone at 200 % text with radios in stock and every cable: the "?" leaves the controls' row,
-     * stays a 48 dp target clear of every other HUD element, and opens the legend.
+     * A narrow portrait phone at 200 % text with radios in stock and every cable: the speed button
+     * takes the place of the "?", off the controls' row. It stays a 48 dp target clear of every other HUD element, and
+     * the legend opens from the pause menu instead.
      */
     @Test
-    fun theQuestionMarkStaysClearOnANarrowPortraitPhone() {
+    fun theLiftedButtonStaysClearOnANarrowPortraitPhone() {
         try {
             RuntimeEnvironment.setQualifiers("de-w360dp-h800dp-port-xxhdpi")
             RuntimeEnvironment.setFontScale(2f)
@@ -435,23 +438,30 @@ class CoachingTest {
             val view = GameView(app)
             view.accessibilityLayer.forceActive = true
             view.drawSnapshot(Canvas(big), w, big.width, big.height, time = 0f, style = "Iso")
-            val help = view.hudTarget("help")!!
+            assertNull("no room for the \"?\" as well", view.hudTarget("help"))
+            val lifted = view.hudTarget("speed")!!
             val pause = view.hudTarget("pause")!!
             val density = app.resources.displayMetrics.density
-            assertTrue("a 48 dp touch target", help.width() >= 48 * density - 0.5f && help.height() >= 48 * density - 0.5f)
-            assertTrue("the \"?\" moved off the controls' row: $help vs $pause", help.bottom <= pause.top)
-            val others = view.accessibilityLayer.nodes.filter { it.key.startsWith("hud:") && it.key != "hud:map" && it.bounds != help }
+            assertTrue("a 48 dp touch target", lifted.width() >= 48 * density - 0.5f && lifted.height() >= 48 * density - 0.5f)
+            assertTrue("the button moved off the controls' row: $lifted vs $pause", lifted.bottom <= pause.top)
+            val others = view.accessibilityLayer.nodes.filter { it.key.startsWith("hud:") && it.key != "hud:map" && it.bounds != lifted }
             assertTrue(others.isNotEmpty())
-            for (o in others) assertFalse("\"?\" overlaps ${o.key} ${o.bounds}", RectF.intersects(help, o.bounds))
+            for (o in others) assertFalse("speed overlaps ${o.key} ${o.bounds}", RectF.intersects(lifted, o.bounds))
             // Nor does it touch a chip's price badge, which sticks out over the chip's top right corner: 8 dp at least.
             val br = view.chipBadgeRadius
             for (chip in view.accessibilityLayer.nodes.filter { view.chipBadges && it.key.startsWith("hud:cable:") }) {
                 val c = chip.bounds
                 val badge = RectF(c.right - 1.7f * br - 2 * density, c.top - 0.65f * br - 2 * density, c.right + 0.3f * br + 2 * density, c.top + 1.35f * br + 2 * density)
                 val clear = RectF(badge).apply { inset(-8 * density + 0.5f, -8 * density + 0.5f) }
-                assertFalse("\"?\" $help within 8 dp of the badge of ${chip.key} $badge", RectF.intersects(help, clear))
+                assertFalse("speed $lifted within 8 dp of the badge of ${chip.key} $badge", RectF.intersects(lifted, clear))
             }
-            tapHud(view, "help")
+            tapHud(view, "menu")
+            assertEquals(Screen.PAUSED, view.currentScreen)
+            view.drawCurrent(Canvas(big))
+            val legend = view.menuTarget(MenuAction.LEGEND)!!
+            view.injectTouch(MotionEvent.ACTION_DOWN, legend.centerX(), legend.centerY())
+            view.injectTouch(MotionEvent.ACTION_UP, legend.centerX(), legend.centerY())
+            view.drawCurrent(Canvas(big))
             assertEquals(Screen.LEGEND, view.currentScreen)
         } finally {
             RuntimeEnvironment.setFontScale(1f)

@@ -135,6 +135,7 @@
     <!-- Menus -->
     <string name="menu_tagline">为你的城镇铺设网络——从 ISDN 到光纤</string>
     <string name="menu_play">开始游戏</string>
+    <string name="menu_new_game">新游戏</string>
     <string name="menu_continue">继续游戏</string>
     <string name="menu_settings">设置</string>
     <string name="menu_best">最高分：%1$d</string>
@@ -145,6 +146,7 @@
     <string name="menu_main">主菜单</string>
     <string name="menu_back">返回</string>
     <string name="settings_sound">声音</string>
+    <string name="settings_music">音乐</string>
     <string name="settings_haptics">振动</string>
     <string name="settings_overview">平面视图</string>
     <string name="settings_free_rotation">自由旋转</string>
@@ -243,10 +245,11 @@
     <string name="place_error_locked">这个格子尚未开放</string>
     <string name="place_error_occupied">这个格子已被占用</string>
     <string name="place_error_terrain">只能放在空地上</string>
-    <string name="hint_router_pick_up">未接电缆的路由器 · 再次点按放回库存</string>
+    <string name="hint_node_pick_up">未接电缆的%1$s · 再次点按放回库存</string>
     <string name="router_error_has_cables">路由器上还有电缆 · 先拆掉电缆才能放回库存</string>
     <string name="router_error_incident">这台路由器正发生故障 · 结束后再放回库存</string>
-    <string name="hint_router_picked_up">路由器已放回库存</string>
+    <string name="hint_node_picked_up">%1$s已放回库存</string>
+    <string name="hint_speed_auto_slow">设备过载 – 已恢复 1× 速度</string>
     <string name="server_tier">%1$d 级</string>
     <string name="server_tier_data_center">数据中心</string>
     <string name="hint_server_preview">%1$s → %2$s，花费 %3$d · 再次点按</string>
@@ -292,6 +295,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">菜单</string>
     <string name="a11y_pause">暂停时间</string>
+    <string name="a11y_speed">两倍速</string>
     <string name="a11y_compass">将地图转回北方</string>
     <string name="a11y_offscreen_overload">屏幕外%2$s的%1$s过载（%3$d个等待） – 前往</string>
     <string name="a11y_offscreen_warning">屏幕外%2$s的%1$s正在拥堵（%3$d个等待） – 前往</string>

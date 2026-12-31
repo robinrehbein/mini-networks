@@ -115,7 +115,8 @@ class HudPolishScreenshotTest {
     @Test
     fun renderLegendFromHelp() {
         seenAllBut(null)
-        val world = Scenes.hud()
+        // With radios in stock the network tiles have their own row, which leaves the "?" its place beside the speed button.
+        val world = Scenes.hud().also { it.grant(0, extraAccessPoints = 2, extraCellTowers = 1) }
         val bmp = phone()
         val view = GameView(app)
         view.drawSnapshot(Canvas(bmp), world, bmp.width, bmp.height, time = 1.3f, style = "Iso")

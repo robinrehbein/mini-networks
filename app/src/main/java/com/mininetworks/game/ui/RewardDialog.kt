@@ -151,21 +151,24 @@ class RewardDialog(private val context: Context) {
         val promptTop = top + cardH + depth * 2.4f + promptSize * 0.5f
         val shown = promptLines.map { fit(it, width - 2 * side - (if (large) 0f else pillPad)) }
         val pillW = (shown.maxOfOrNull { text.measureText(it) } ?: 0f) + pillPad
-        val pillBottom = promptTop + promptLines.size * promptSize * 1.3f + promptSize * 0.45f
+        val pillTop = promptTop + promptSize * 0.15f
+        val lineStep = promptSize * 1.3f
+        val pillBottom = promptTop + shown.size * lineStep + promptSize * 0.45f
         canvas.drawRoundRect(
-            width / 2f - pillW / 2f, promptTop + promptSize * 0.15f, width / 2f + pillW / 2f, pillBottom,
+            width / 2f - pillW / 2f, pillTop, width / 2f + pillW / 2f, pillBottom,
             promptSize, promptSize, pillP,
         )
-        var promptY = promptTop
+        var promptY = TextCenter.firstBaseline((pillTop + pillBottom) / 2f, text, shown.size, lineStep)
         for (line in shown) {
-            promptY += promptSize * 1.3f
-            canvas.drawText(line, width / 2f, promptY - promptSize * 0.2f, text)
+            canvas.drawText(line, width / 2f, promptY, text)
+            promptY += lineStep
         }
-        drawnNodes += UiNode("reward:prompt", RectF(side, promptTop, width - side, promptY), prompt, UiNode.Kind.TEXT)
+        val promptEnd = pillBottom
+        drawnNodes += UiNode("reward:prompt", RectF(side, pillTop, width - side, promptEnd), prompt, UiNode.Kind.TEXT)
         text.color = ink
         bonusShown = bonus != null
         if (bonus != null) {
-            drawBonus(canvas, bonus, video, width, height, promptY + promptSize * 0.4f, pressed == BONUS)
+            drawBonus(canvas, bonus, video, width, height, promptEnd + promptSize * 0.4f, pressed == BONUS)
             drawnNodes += UiNode("reward:bonus", RectF(this.bonus), bonus, UiNode.Kind.BUTTON)
         }
 
@@ -236,7 +239,7 @@ class RewardDialog(private val context: Context) {
             canvas.drawPath(play, fillP)
         }
         text.color = 0xFFFFFFFF.toInt()
-        canvas.drawText(label, textX, bonus.centerY() + text.textSize * 0.35f, text)
+        canvas.drawText(label, textX, TextCenter.baseline(bonus, text), text)
         text.color = ink
     }
 
@@ -318,11 +321,14 @@ class RewardDialog(private val context: Context) {
         canvas.drawRoundRect(slot.left + depth * 0.4f, slot.top + depth * 2f, slot.right - depth * 0.4f, slot.bottom + depth * 2f, radius, radius, shadowP)
         fillP.color = 0xFFE3E6E1.toInt().shade(-0.2f)
         canvas.drawRoundRect(slot.left, slot.top + depth, slot.right, slot.bottom + depth, radius, radius, fillP)
-        fillP.color = 0xFFFAFAF7.toInt()
+        // Coloured border and white inner fill share one rounded outline (concentric radii), so no white corner tips
+        // peek outside the border at any card size or density.
+        val border = depth * 0.7f
+        val innerRadius = (radius - border).coerceAtLeast(0f)
+        fillP.color = accent
         canvas.drawRoundRect(r, radius, radius, fillP)
-        // A rim in the reward's category colour tells the two choices apart at a glance (judge panel).
-        rimP.color = accent; rimP.strokeWidth = depth * 0.7f
-        canvas.drawRoundRect(r.left + rimP.strokeWidth / 2f, r.top + rimP.strokeWidth / 2f, r.right - rimP.strokeWidth / 2f, r.bottom - rimP.strokeWidth / 2f, radius, radius, rimP)
+        fillP.color = 0xFFFAFAF7.toInt()
+        canvas.drawRoundRect(r.left + border, r.top + border, r.right - border, r.bottom - border, innerRadius, innerRadius, fillP)
 
         // Text from the bottom up: amount, title and description; larger text pushes it up and shrinks the diorama.
         val w = r.width()

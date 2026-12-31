@@ -40,7 +40,9 @@ kommt ein Router dazwischen · Server antippen = Vorschau mit Preis, nochmal ant
 gekapptes Kabel antippen = reparieren · Gerät antippen = warum es hängt (seine Server leuchten auf) ·
 WLAN antippen = Kanal wechseln, halten = 5 GHz · Mast antippen = Vorschau, nochmal = nächste Generation ·
 „Pause“ hält die Uhr an (weiterbauen geht), Menü-Knopf oder Zurück öffnet das Pause-Menü ·
-„?“ unten öffnet die Legende („Was ist was?“) direkt aus dem Spiel ·
+der Tempo-Knopf spielt doppelt so schnell, bis ein Gerät überlastet (auf engen Bildschirmen steht er anstelle des „?“) ·
+„?“ unten öffnet die Legende („Was ist was?“) direkt aus dem Spiel, sie steht auch im Pause-Menü ·
+Router oder WLAN ohne Kabel zweimal antippen = zurück ins Lager ·
 Hinweise: abgelehnte Aktionen stehen auf einer roten Platte mit „!“, einmalige Tipps erklären eine Mechanik, wenn sie
 zum ersten Mal zählt, und die Game-Over-Karte nennt neben dem Grund einen Tipp für die nächste Partie ·
 Kamera: ziehen oder zwei Finger = verschieben, spreizen = zoomen, zwei Finger drehen = Karte drehen (rastet in
@@ -48,8 +50,8 @@ Kamera: ziehen oder zwei Finger = verschieben, spreizen = zoomen, zwei Finger dr
 die Knöpfe oben rechts drehen um 45° (⟲ ⟳), der Kompass dreht zurück nach Norden, die Würfel neigen flacher/steiler
 (sie blenden sich ein paar Sekunden nach der letzten Kamerabewegung aus und kommen beim Verschieben zurück) ·
 Doppeltipp = spielbare Fläche einpassen ·
-der flache Übersichtsmodus, Ton, Haptik und eine Farbenblind-Palette stehen in den Einstellungen.
-Das Spiel speichert automatisch beim Pausieren und Verlassen; „Fortsetzen“ im Hauptmenü lädt den Stand.
+der flache Übersichtsmodus, Ton, Musik, Haptik und eine Farbenblind-Palette stehen in den Einstellungen.
+Das Spiel speichert automatisch nach jeder Woche, beim Pausieren und Verlassen; „Fortsetzen“ im Hauptmenü lädt den Stand.
 
 **Welches Gerät braucht welchen Server?** Jeder Dienst hat seinen eigenen Server-Typ (Mail-Server, Telefonzentrale,
 Game-Server, Streaming-Server, Video-Server, Kamera-Cloud, Backup-Server); ein Rechenzentrum ist nur die höchste

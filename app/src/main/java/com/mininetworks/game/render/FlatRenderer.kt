@@ -126,14 +126,14 @@ class FlatRenderer : Renderer {
         // Cables side by side in their lanes ([CableLanes]): all halos first, so one cable's halo never covers its neighbour.
         val focus = focusCable
         for (c in world.cables) {
-            val grow = Juice.growth(world.time, c.builtAt, c.layout.length)
+            val grow = Juice.growth(world.effectTime, c.builtAt, c.layout.length)
             if (grow < 1f) partialPolyline(cablePath(c), grow) else polyline(cablePath(c))
             cableP.color = land; cableP.strokeWidth = cell * (CableStyles.of(c.type).width * FLAT_LINE + 0.12f); canvas.drawPath(path, cableP)
         }
         // The focus cable last, on top of the faded others.
         for (pass in 0..1) for (c in world.cables) {
             if ((c === focus) != (pass == 1)) continue
-            val grow = Juice.growth(world.time, c.builtAt, c.layout.length)
+            val grow = Juice.growth(world.effectTime, c.builtAt, c.layout.length)
             if (grow < 1f) partialPolyline(cablePath(c), grow) else polyline(cablePath(c))
             val st = CableStyles.of(c.type)
             val dim = dimOf(c)
@@ -353,14 +353,14 @@ class FlatRenderer : Renderer {
             fillP.color = st.color; canvas.drawCircle(x, y, cell * 0.08f, fillP)
             fillP.color = 0xFFFFFFFF.toInt(); canvas.drawCircle(x, y, cell * 0.04f, fillP)
         }
-        val land = Juice.landing(world.time, c.builtAt, c.layout.length)
+        val land = Juice.landing(world.effectTime, c.builtAt, c.layout.length)
         if (land in 0f..1f) {
             strokeP.color = st.color and 0xFFFFFF or (Juice.fade(land) shl 24)
             strokeP.strokeWidth = cell * 0.05f * (1f - 0.5f * land)
             canvas.drawCircle(gx(c.a.center.x), gy(c.a.center.y), cell * (0.3f + 0.3f * land), strokeP)
             canvas.drawCircle(gx(c.b.center.x), gy(c.b.center.y), cell * (0.3f + 0.3f * land), strokeP)
         }
-        val g = Juice.upgrade(world.time, c.upgradedAt, Juice.CABLE_GLINT_SECONDS)
+        val g = Juice.upgrade(world.effectTime, c.upgradedAt, Juice.CABLE_GLINT_SECONDS)
         if (g in 0f..1f) {
             polyline(cablePath(c))
             cableP.color = 0xFFFFFF or ((Juice.fade(g) * 0.55f).toInt() shl 24)
@@ -375,7 +375,7 @@ class FlatRenderer : Renderer {
     /** Upright: rings and sparkles at an upgraded node, and a pop with a little burst over each delivered response. */
     private fun drawNodeJuice(canvas: Canvas, world: World) {
         for (n in world.nodes) {
-            val t = Juice.upgrade(world.time, n.upgradedAt)
+            val t = Juice.upgrade(world.effectTime, n.upgradedAt)
             if (t !in 0f..1f) continue
             val x = screenX(n.footprintCenter.x, n.footprintCenter.y); val y = screenY(n.footprintCenter.x, n.footprintCenter.y)
             val base = cell * if (n.isDataCenter) 1.1f else 0.5f

@@ -26,6 +26,7 @@ class GameCounters {
     internal var fiberCredit = 0
     internal var upgradeCredit = 0
     internal var routerCredit = 0
+    internal var accessPointCredit = 0
 
     /** Delivered responses per [Service.ordinal]. */
     internal val deliveredBy = IntArray(Service.entries.size)

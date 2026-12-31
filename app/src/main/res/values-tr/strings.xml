@@ -142,6 +142,7 @@
     <!-- Menus -->
     <string name="menu_tagline">Şehrini kabloyla bağla – ISDN’den fibere</string>
     <string name="menu_play">Oyna</string>
+    <string name="menu_new_game">Yeni oyun</string>
     <string name="menu_continue">Devam et</string>
     <string name="menu_settings">Ayarlar</string>
     <string name="menu_best">En iyi: %1$d</string>
@@ -152,6 +153,7 @@
     <string name="menu_main">Ana menü</string>
     <string name="menu_back">Geri</string>
     <string name="settings_sound">Ses</string>
+    <string name="settings_music">Müzik</string>
     <string name="settings_haptics">Titreşim</string>
     <string name="settings_overview">Düz görünüm</string>
     <string name="settings_free_rotation">Serbest döndürme</string>
@@ -253,10 +255,11 @@
     <string name="place_error_locked">Bu kare henüz açılmadı</string>
     <string name="place_error_occupied">Bu kare zaten dolu</string>
     <string name="place_error_terrain">Yalnızca boş arazide</string>
-    <string name="hint_router_pick_up">Kablosu olmayan router · stoğa geri koymak için tekrar dokun</string>
+    <string name="hint_node_pick_up">Kablosu olmayan %1$s · stoğa geri koymak için tekrar dokun</string>
     <string name="router_error_has_cables">Router\'da hâlâ kablo var · stoğa koymak için önce kabloları sök</string>
     <string name="router_error_incident">Bu router\'da arıza var · bitince stoğa koyabilirsin</string>
-    <string name="hint_router_picked_up">Router stoğa geri döndü</string>
+    <string name="hint_node_picked_up">%1$s stoğa geri döndü</string>
+    <string name="hint_speed_auto_slow">Cihaz aşırı yüklendi – hız 1× seviyesine döndü</string>
     <string name="server_tier">seviye %1$d</string>
     <string name="server_tier_data_center">veri merkezi</string>
     <string name="hint_server_preview">%1$s → %2$s, bedeli %3$d · tekrar dokun</string>
@@ -302,6 +305,7 @@
     <!-- Accessibility (TalkBack) descriptions of the canvas-drawn HUD, docs/TOP100.md A7 -->
     <string name="a11y_menu">Menü</string>
     <string name="a11y_pause">Saati durdur</string>
+    <string name="a11y_speed">Çift hız</string>
     <string name="a11y_compass">Haritayı kuzeye çevir</string>
     <string name="a11y_offscreen_overload">Ekran dışında %2$s: %1$s aşırı yükleniyor (%3$d bekliyor) – oraya git</string>
     <string name="a11y_offscreen_warning">Ekran dışında %2$s: %1$s doluyor (%3$d bekliyor) – oraya git</string>
